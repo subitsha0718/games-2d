@@ -6,7 +6,7 @@
   const FIXED_STEP = 1 / 60;
   const MAX_PLACED_TRAPS = 3;
   const TRAP_COOLDOWN = 4;
-  const TRAP_TRIGGER_RADIUS = 58;
+  const TRAP_TRIGGER_RADIUS = 72;
   const TRAP_ARM_TIME = 0.45;
   const TRAP_LIFETIME = 14;
   const TRAP_ACTIVATION_TIME = 0.55;
@@ -91,11 +91,12 @@
       enemySpawnCount: 0,
       spawnRemaining: 3,
       spawnTimer: 0.5,
-      waveDelay: 0
+      waveDelay: 0,
+      tipTimer: 2.5
     };
     updateHud();
     overlay.classList.add("is-hidden");
-    statusTip.textContent = "Place a trap, then lead enemies into its radius.";
+    statusTip.textContent = "Place a trap, then retreat and lure enemies across its ring.";
     lastTime = performance.now();
     accumulator = 0;
     requestAnimationFrame(frame);
@@ -121,6 +122,7 @@
     player.damageTimer = Math.max(0, player.damageTimer - dt);
     player.trapCooldown = Math.max(0, player.trapCooldown - dt);
     player.placeTrapCooldown = Math.max(0, player.placeTrapCooldown - dt);
+    game.tipTimer = Math.max(0, game.tipTimer - dt);
 
     movePlayer(dt);
     updateTraps();
@@ -188,8 +190,33 @@
     player.placeTrapCooldown = TRAP_COOLDOWN;
     createParticles(player.x, player.y, "#d7f36a", 9);
     playTone(360, 0.11, "triangle", 0.045);
+    statusTip.textContent = getLureHint(player);
+    game.tipTimer = 4;
     updateHud();
     draw();
+  }
+
+  function getLureHint(player) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const enemy of game.enemies) {
+      const distance = Math.hypot(enemy.x - player.x, enemy.y - player.y);
+      if (distance < nearestDistance) {
+        nearest = enemy;
+        nearestDistance = distance;
+      }
+    }
+
+    if (!nearest) return "Watch for a pursuer, then retreat across your trap ring.";
+    if (nearestDistance <= TRAP_TRIGGER_RADIUS + nearest.radius) {
+      return "Pursuer in range! Move clear while the trap arms.";
+    }
+    const dx = nearest.x - player.x;
+    const dy = nearest.y - player.y;
+    const direction = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? "LEFT" : "RIGHT")
+      : (dy > 0 ? "UP" : "DOWN");
+    return `Run ${direction} to draw the pursuer across your trap.`;
   }
 
   function spawnEnemy() {
@@ -201,7 +228,7 @@
     const speed = isBrute
       ? 42 + Math.min(game.wave * 1.5, 15)
       : 88 + Math.min(game.wave * 2, 20);
-    const windupDuration = isBrute ? 0.85 : 0.62;
+    const windupDuration = isBrute ? 1.15 : 0.82;
     const attackRange = radius + game.player.radius + 8;
     const margin = 30;
     let x = WIDTH / 2;
@@ -223,7 +250,7 @@
       y,
       radius,
       speed,
-      damage: isBrute ? 18 : 8,
+      damage: isBrute ? 12 : 6,
       scoreValue: isBrute ? 150 : 100,
       health: (isBrute ? 3 : 1) + power,
       maxHealth: (isBrute ? 3 : 1) + power,
@@ -274,7 +301,7 @@
             if (player.health <= 0) endGame();
           }
           enemy.state = "recover";
-          enemy.stateTimer = enemy.type === "brute" ? 1.05 : 0.72;
+          enemy.stateTimer = enemy.type === "brute" ? 1.35 : 1;
           enemy.velocityX = 0;
           enemy.velocityY = 0;
         }
@@ -360,6 +387,8 @@
     trap.captureY = enemy.y;
     game.enemies = game.enemies.filter(candidate => candidate !== enemy);
     game.score += enemy.scoreValue;
+    statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
+    game.tipTimer = 1.8;
     game.feedbacks.push({
       x: enemy.x,
       y: enemy.y - 20,
@@ -385,20 +414,22 @@
 
     if (game.enemies.length === 0) {
       game.waveDelay += dt;
-      statusTip.textContent = "Wave cleared! Catch your breath.";
+      if (game.tipTimer <= 0) statusTip.textContent = "Wave cleared! Catch your breath.";
       if (game.waveDelay >= 1.5) {
         game.wave += 1;
         game.player.health = Math.min(100, game.player.health + 12);
         game.spawnRemaining = 2 + game.wave;
         game.spawnTimer = 0.6;
         game.waveDelay = 0;
-        statusTip.textContent = "More enemies are entering the arena.";
+        if (game.tipTimer <= 0) statusTip.textContent = "More enemies are entering the arena.";
       }
     } else {
       game.waveDelay = 0;
-      statusTip.textContent = game.time % 7 > 2.2 && game.time % 7 < 4.5
-        ? "The floor traps are waking up!"
-        : "Stay mobile. Lead enemies into your traps.";
+      if (game.tipTimer <= 0) {
+        statusTip.textContent = game.time % 7 > 2.2 && game.time % 7 < 4.5
+          ? "The floor traps are waking up!"
+          : "Lead the chase across your trap radius.";
+      }
     }
   }
 
@@ -1050,7 +1081,7 @@
   startButton.addEventListener("click", () => {
     document.querySelector("#overlay-eyebrow").textContent = "THE ARENA AWAITS";
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
-    document.querySelector("#overlay-copy").textContent = "Fight through the waves. Watch your step.";
+    document.querySelector("#overlay-copy").textContent = "Place traps in a pursuer's path, then retreat. Enemies chase you—not the trap.";
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'ENTER THE ARENA <span aria-hidden="true">→</span>';
     resetGame();
