@@ -164,12 +164,30 @@ button { font: inherit; }
   transition: opacity .25s ease, visibility .25s ease;
 }
 
+.game-overlay.is-victory {
+  background: rgba(15, 19, 29, .72);
+  animation: victory-reveal .7s ease-out both;
+}
+
+.game-overlay.is-victory .overlay-content { animation: victory-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
+.game-overlay.is-victory .overlay-content h1 span { text-shadow: 0 0 28px rgba(215, 243, 106, .48); }
+
 .game-overlay.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
 .overlay-content { max-width: 550px; }
 .eyebrow { margin: 0 0 10px; color: var(--lime); font-size: 10px; }
 .overlay-content h1 { margin: 0; font: 900 clamp(42px, 8vw, 78px)/.95 "Barlow Condensed", sans-serif; letter-spacing: .015em; }
 .overlay-content h1 span { color: var(--lime); }
 .overlay-copy { margin: 13px 0 22px; color: #c1c5ce; font-size: 14px; }
+
+@keyframes victory-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes victory-rise {
+  from { opacity: 0; transform: translateY(18px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 .primary-button {
   min-height: 45px;
@@ -251,6 +269,7 @@ button { font: inherit; }
   .score-block strong.is-scored { animation: none; }
   .time-block.is-urgent strong { animation: none; }
   .objective-meter > span { transition: none; }
+  .game-overlay.is-victory, .game-overlay.is-victory .overlay-content { animation: none; }
 }
 
 @media (max-width: 390px) {

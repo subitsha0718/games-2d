@@ -94,11 +94,12 @@
       completionDelay: 1.5
     },
     {
-      name: "Warden's Crucible",
-      objective: { type: "capture-all", target: 7, label: "CAPTURE ALL ENEMIES" },
+      name: "FINAL ARENA",
+      objective: { type: "capture-all", target: 11, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
-        { enemies: ["raider", "raider", "brute"], spawnInterval: 0.85, intermission: 1.1 },
-        { enemies: ["raider", "brute", "brute", "raider"], spawnInterval: 0.7, intermission: 0 }
+        { enemies: ["raider", "skirmisher", "brute"], spawnInterval: 0.85, intermission: 1.3 },
+        { enemies: ["brute", "skirmisher", "raider", "brute"], spawnInterval: 0.75, intermission: 1.5 },
+        { enemies: ["skirmisher", "brute", "raider", "skirmisher"], spawnInterval: 0.65, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
       hazards: {
@@ -110,20 +111,20 @@
         damage: 18,
         damageCooldown: 0.8,
         traps: [
-          { x: 250, y: 170, radius: 32 },
-          { x: 710, y: 170, radius: 32 },
-          { x: 250, y: 370, radius: 32 },
-          { x: 710, y: 370, radius: 32 },
-          { x: 420, y: 150, radius: 30 },
-          { x: 540, y: 150, radius: 30 },
-          { x: 420, y: 390, radius: 30 },
-          { x: 540, y: 390, radius: 30 }
+          { x: 250, y: 170, radius: 32, phaseOffset: 0 },
+          { x: 710, y: 170, radius: 32, phaseOffset: 0 },
+          { x: 250, y: 370, radius: 32, phaseOffset: 1.4 },
+          { x: 710, y: 370, radius: 32, phaseOffset: 1.4 },
+          { x: 420, y: 150, radius: 30, phaseOffset: 2.8 },
+          { x: 540, y: 150, radius: 30, phaseOffset: 2.8 },
+          { x: 420, y: 390, radius: 30, phaseOffset: 4.2 },
+          { x: 540, y: 390, radius: 30, phaseOffset: 4.2 }
         ]
       },
-      timer: 135,
-      trapResources: { maxActive: 3, cooldown: 3.8, triggerRadius: 76, armTime: 0.45, lifetime: 12 },
-      enemyStats: { speedMultiplier: 1.18, healthBonus: 1, damageMultiplier: 1.16 },
-      completionDelay: 2
+      timer: 180,
+      trapResources: { maxActive: 2, cooldown: 4.2, triggerRadius: 72, armTime: 0.5, lifetime: 12.5 },
+      enemyStats: { speedMultiplier: 1.22, healthBonus: 1, damageMultiplier: 1.2 },
+      completionDelay: 4
     }
   ];
   const canvas = document.querySelector("#game-canvas");
@@ -210,6 +211,9 @@
       placedTraps: [],
       particles: [],
       feedbacks: [],
+      victoryCelebration: false,
+      victoryBurstTimer: 0,
+      victoryBurstCount: 0,
       waveIndex: 0,
       spawnIndex: 0,
       spawnRemaining: 0,
@@ -219,6 +223,7 @@
     };
     loadLevel(0);
     overlay.classList.add("is-hidden");
+    overlay.classList.remove("is-victory");
     lastTime = performance.now();
     accumulator = 0;
     requestAnimationFrame(frame);
@@ -239,6 +244,9 @@
     game.levelTimeRemaining = level.timer;
     game.levelTimeElapsed = 0;
     game.levelObjectiveComplete = false;
+    game.victoryCelebration = false;
+    game.victoryBurstTimer = 0;
+    game.victoryBurstCount = 0;
     game.levelCaptures = 0;
     game.objectiveTarget = level.objective.target;
     game.waveIndex = 0;
@@ -304,6 +312,16 @@
     player.trapCooldown = Math.max(0, player.trapCooldown - dt);
     player.placeTrapCooldown = Math.max(0, player.placeTrapCooldown - dt);
     game.tipTimer = Math.max(0, game.tipTimer - dt);
+
+    if (game.victoryCelebration) {
+      updatePlacedTraps(dt);
+      updateParticles(dt);
+      updateFeedbacks(dt);
+      updateVictoryCelebration(dt);
+      updateLevelProgress(dt);
+      updateHud();
+      return;
+    }
 
     movePlayer(dt);
     updateTraps();
@@ -627,7 +645,16 @@
     game.levelCaptures += 1;
     if (game.levelCaptures >= game.objectiveTarget) {
       game.levelObjectiveComplete = true;
-      statusTip.textContent = `LEVEL ${game.levelIndex + 1} OBJECTIVE COMPLETE!`;
+      game.waveDelay = 0;
+      game.victoryCelebration = game.levelIndex === LEVEL_CONFIGS.length - 1;
+      if (game.victoryCelebration) {
+        game.victoryBurstTimer = 0.65;
+        game.victoryBurstCount = 0;
+        statusTip.textContent = "FINAL ARENA CLEARED! THE WARRIOR PREVAILS!";
+        createVictoryBurst();
+      } else {
+        statusTip.textContent = `LEVEL ${game.levelIndex + 1} OBJECTIVE COMPLETE!`;
+      }
       game.tipTimer = 1.5;
     } else {
       statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
@@ -686,7 +713,10 @@
     game.spawnRemaining = nextWave.enemies.length;
     game.spawnTimer = nextWave.spawnInterval;
     game.waveDelay = 0;
-    statusTip.textContent = `Level ${game.levelIndex + 1}, wave ${game.waveIndex + 1} incoming.`;
+    statusTip.textContent = game.levelIndex === LEVEL_CONFIGS.length - 1
+      && game.waveIndex === level.enemyWaves.length - 1
+      ? "FINAL WAVE INCOMING! Claim the arena, warrior."
+      : `Level ${game.levelIndex + 1}, wave ${game.waveIndex + 1} incoming.`;
     game.tipTimer = 1.5;
   }
 
@@ -757,6 +787,28 @@
         color
       });
     }
+  }
+
+  function createVictoryBurst() {
+    const positions = [
+      { x: 155, y: 115 },
+      { x: 805, y: 115 },
+      { x: 480, y: 270 },
+      { x: 155, y: 425 },
+      { x: 805, y: 425 }
+    ];
+    const colors = ["#d7f36a", "#f2bc62", "#75e3cc", "#fff0bc"];
+    const position = positions[game.victoryBurstCount % positions.length];
+    const color = colors[game.victoryBurstCount % colors.length];
+    createParticles(position.x, position.y, color, 22);
+    game.victoryBurstCount += 1;
+  }
+
+  function updateVictoryCelebration(dt) {
+    game.victoryBurstTimer -= dt;
+    if (game.victoryBurstTimer > 0 || game.waveDelay >= game.currentLevel.completionDelay) return;
+    createVictoryBurst();
+    game.victoryBurstTimer = 0.65;
   }
 
   function draw() {
@@ -1400,7 +1452,7 @@
       ? 'TRAP <span>MASTER</span>'
       : timeExpired ? 'TIME <span>EXPIRED</span>' : 'GAME <span>OVER</span>';
     document.querySelector("#overlay-copy").textContent = victory
-      ? `You cleared all four levels with ${game.score} points and captured ${game.enemiesDefeated} enemies.`
+      ? `You conquered the FINAL ARENA with ${game.score} points and captured ${game.enemiesDefeated} enemies across all four levels.`
       : timeExpired
         ? `Level ${game.levelIndex + 1} ended with ${game.levelCaptures} of ${game.objectiveTarget} enemies captured. Score: ${game.score}.`
         : `You reached level ${game.levelIndex + 1} with ${game.score} points. Ready for another round?`;
@@ -1408,6 +1460,7 @@
     if (timeExpired) statusTip.textContent = "Time expired before the level objective was complete.";
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'FIGHT AGAIN <span aria-hidden="true">→</span>';
+    overlay.classList.toggle("is-victory", victory);
     overlay.classList.remove("is-hidden");
   }
 
@@ -1510,6 +1563,9 @@
     placedTraps: [],
     particles: [],
     feedbacks: [],
+    victoryCelebration: false,
+    victoryBurstTimer: 0,
+    victoryBurstCount: 0,
     waveIndex: 0,
     waveSpawnIndex: 0,
     spawnIndex: 0,
