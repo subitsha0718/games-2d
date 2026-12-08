@@ -48,7 +48,7 @@
         warningStart: 6,
         activeStart: 7.2,
         activeDuration: 1.4,
-        damage: 14,
+        damage: 12,
         damageCooldown: 0.8,
         traps: [
           { x: 250, y: 270, radius: 34, phaseOffset: 0 },
@@ -57,9 +57,9 @@
           { x: 480, y: 390, radius: 32, phaseOffset: 5.1 }
         ]
       },
-      timer: 105,
-      trapResources: { maxActive: 3, cooldown: 4.2, triggerRadius: 70, armTime: 0.5, lifetime: 13 },
-      enemyStats: { speedMultiplier: 1.06, healthBonus: 0, damageMultiplier: 1 },
+      timer: 120,
+      trapResources: { maxActive: 3, cooldown: 4, triggerRadius: 74, armTime: 0.45, lifetime: 14 },
+      enemyStats: { speedMultiplier: 1.05, healthBonus: 0, damageMultiplier: 1 },
       completionDelay: 1.5
     },
     {
@@ -73,57 +73,58 @@
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }],
       hazards: {
         enabled: true,
-        cycleDuration: 6,
-        warningStart: 1.5,
-        activeStart: 2.3,
-        activeDuration: 1.25,
-        damage: 16,
+        cycleDuration: 8,
+        warningStart: 1.4,
+        activeStart: 2.4,
+        activeDuration: 1.2,
+        damage: 14,
         damageCooldown: 0.8,
         traps: [
-          { x: 250, y: 170, radius: 32 },
-          { x: 710, y: 170, radius: 32 },
-          { x: 250, y: 370, radius: 32 },
-          { x: 710, y: 370, radius: 32 },
-          { x: 480, y: 150, radius: 32 },
-          { x: 480, y: 390, radius: 32 }
+          { x: 250, y: 170, radius: 32, phaseOffset: 0 },
+          { x: 710, y: 170, radius: 32, phaseOffset: 0.7 },
+          { x: 250, y: 370, radius: 32, phaseOffset: 1.4 },
+          { x: 710, y: 370, radius: 32, phaseOffset: 4 },
+          { x: 480, y: 150, radius: 32, phaseOffset: 5.2 },
+          { x: 480, y: 390, radius: 32, phaseOffset: 6.4 }
         ]
       },
-      timer: 135,
+      timer: 150,
       trapResources: { maxActive: 2, cooldown: 4.5, triggerRadius: 68, armTime: 0.55, lifetime: 13 },
-      enemyStats: { speedMultiplier: 1.08, healthBonus: 0, damageMultiplier: 1.05 },
+      enemyStats: { speedMultiplier: 1.1, healthBonus: 0, damageMultiplier: 1.05 },
       completionDelay: 1.5
     },
     {
       name: "FINAL ARENA",
-      objective: { type: "capture-all", target: 11, label: "CAPTURE ALL ENEMIES" },
+      objective: { type: "capture-all", target: 12, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
-        { enemies: ["raider", "skirmisher", "brute"], spawnInterval: 0.85, intermission: 1.3 },
-        { enemies: ["brute", "skirmisher", "raider", "brute"], spawnInterval: 0.75, intermission: 1.5 },
-        { enemies: ["skirmisher", "brute", "raider", "skirmisher"], spawnInterval: 0.65, intermission: 0 }
+        { enemies: ["raider", "raider", "brute"], spawnInterval: 0.9, intermission: 1.2 },
+        { enemies: ["raider", "skirmisher", "brute"], spawnInterval: 0.9, intermission: 1.5 },
+        { enemies: ["skirmisher", "raider", "brute"], spawnInterval: 0.8, intermission: 1.6 },
+        { enemies: ["brute", "skirmisher", "brute"], spawnInterval: 0.7, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
       hazards: {
         enabled: true,
-        cycleDuration: 5.5,
+        cycleDuration: 7.5,
         warningStart: 1.2,
         activeStart: 2,
-        activeDuration: 1.3,
-        damage: 18,
+        activeDuration: 1.2,
+        damage: 16,
         damageCooldown: 0.8,
         traps: [
           { x: 250, y: 170, radius: 32, phaseOffset: 0 },
-          { x: 710, y: 170, radius: 32, phaseOffset: 0 },
-          { x: 250, y: 370, radius: 32, phaseOffset: 1.4 },
-          { x: 710, y: 370, radius: 32, phaseOffset: 1.4 },
-          { x: 420, y: 150, radius: 30, phaseOffset: 2.8 },
-          { x: 540, y: 150, radius: 30, phaseOffset: 2.8 },
-          { x: 420, y: 390, radius: 30, phaseOffset: 4.2 },
-          { x: 540, y: 390, radius: 30, phaseOffset: 4.2 }
+          { x: 710, y: 170, radius: 32, phaseOffset: 0.6 },
+          { x: 250, y: 370, radius: 32, phaseOffset: 3.3 },
+          { x: 710, y: 370, radius: 32, phaseOffset: 3.3 },
+          { x: 420, y: 150, radius: 30, phaseOffset: 4.8 },
+          { x: 540, y: 150, radius: 30, phaseOffset: 4.8 },
+          { x: 420, y: 390, radius: 30, phaseOffset: 6.2 },
+          { x: 540, y: 390, radius: 30, phaseOffset: 6.2 }
         ]
       },
-      timer: 180,
-      trapResources: { maxActive: 2, cooldown: 4.2, triggerRadius: 72, armTime: 0.5, lifetime: 12.5 },
-      enemyStats: { speedMultiplier: 1.22, healthBonus: 1, damageMultiplier: 1.2 },
+      timer: 210,
+      trapResources: { maxActive: 2, cooldown: 4.8, triggerRadius: 66, armTime: 0.55, lifetime: 12 },
+      enemyStats: { speedMultiplier: 1.16, healthBonus: 1, damageMultiplier: 1.12 },
       completionDelay: 4
     }
   ];
@@ -454,24 +455,31 @@
     const windupDuration = isBrute ? 1.15 : isSkirmisher ? 1.05 : 0.82;
     const attackRange = radius + game.player.radius + 8;
     const spawnLocations = game.currentLevel.spawnLocations;
-    const location = spawnLocations[game.spawnIndex % spawnLocations.length];
-    game.spawnIndex += 1;
-    let x = location.x;
-    let y = location.y;
-    for (let attempt = 0; attempt < 12; attempt += 1) {
-      const candidateX = clamp(location.x + randomBetween(-18, 18), ARENA.left + radius, ARENA.right - radius);
-      const candidateY = clamp(location.y + randomBetween(-18, 18), ARENA.top + radius, ARENA.bottom - radius);
-      if (canOccupy(candidateX, candidateY, radius)) {
-        x = candidateX;
-        y = candidateY;
-        break;
+    let spawn = null;
+    const firstSpawnIndex = game.spawnIndex % spawnLocations.length;
+    for (let locationOffset = 0; locationOffset < spawnLocations.length && !spawn; locationOffset += 1) {
+      const location = spawnLocations[(firstSpawnIndex + locationOffset) % spawnLocations.length];
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        const candidateX = clamp(location.x + randomBetween(-18, 18), ARENA.left + radius, ARENA.right - radius);
+        const candidateY = clamp(location.y + randomBetween(-18, 18), ARENA.top + radius, ARENA.bottom - radius);
+        const clearOfPlayer = Math.hypot(candidateX - game.player.x, candidateY - game.player.y)
+          >= radius + game.player.radius + 24;
+        const clearOfEnemies = game.enemies.every(enemy =>
+          Math.hypot(candidateX - enemy.x, candidateY - enemy.y) >= radius + enemy.radius + 8
+        );
+        if (canOccupy(candidateX, candidateY, radius) && clearOfPlayer && clearOfEnemies) {
+          spawn = { x: candidateX, y: candidateY };
+          break;
+        }
       }
     }
+    if (!spawn) throw new Error(`No safe spawn location for ${type} in ${game.currentLevel.name}`);
+    game.spawnIndex += 1;
 
     game.enemies.push({
       type,
-      x,
-      y,
+      x: spawn.x,
+      y: spawn.y,
       radius,
       speed,
       damage: Math.round((isBrute ? 12 : isSkirmisher ? 5 : 6) * stats.damageMultiplier),
@@ -485,7 +493,7 @@
       stateTimer: 0,
       velocityX: 0,
       velocityY: 0,
-      facing: Math.atan2(game.player.y - y, game.player.x - x),
+      facing: Math.atan2(game.player.y - spawn.y, game.player.x - spawn.x),
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -741,7 +749,7 @@
 
   function continueCampaign() {
     if (!game.awaitingContinue) return;
-    game.player.health = Math.min(100, game.player.health + 12);
+    game.player.health = Math.min(100, game.player.health + 18);
     loadLevel(game.levelIndex + 1);
     game.started = true;
     game.over = false;
