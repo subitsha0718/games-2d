@@ -51,12 +51,15 @@
       x: WIDTH / 2,
       y: HEIGHT / 2,
       radius: 14,
+      boundaryRadius: 34,
       speed: 218,
       health: 100,
       facing: 0,
       attackTimer: 0,
       attackCooldown: 0,
       invulnerable: 0,
+      damageTimer: 0,
+      damageDirection: 0,
       trapCooldown: 0,
       walkTime: 0
     };
@@ -98,6 +101,7 @@
     player.attackTimer = Math.max(0, player.attackTimer - dt);
     player.attackCooldown = Math.max(0, player.attackCooldown - dt);
     player.invulnerable = Math.max(0, player.invulnerable - dt);
+    player.damageTimer = Math.max(0, player.damageTimer - dt);
     player.trapCooldown = Math.max(0, player.trapCooldown - dt);
 
     movePlayer(dt);
@@ -127,10 +131,11 @@
   }
 
   function moveEntity(entity, dx, dy) {
-    const nextX = clamp(entity.x + dx, ARENA.left + entity.radius, ARENA.right - entity.radius);
+    const boundaryRadius = entity.boundaryRadius || entity.radius;
+    const nextX = clamp(entity.x + dx, ARENA.left + boundaryRadius, ARENA.right - boundaryRadius);
     if (canOccupy(nextX, entity.y, entity.radius)) entity.x = nextX;
 
-    const nextY = clamp(entity.y + dy, ARENA.top + entity.radius, ARENA.bottom - entity.radius);
+    const nextY = clamp(entity.y + dy, ARENA.top + boundaryRadius, ARENA.bottom - boundaryRadius);
     if (canOccupy(entity.x, nextY, entity.radius)) entity.y = nextY;
   }
 
@@ -221,6 +226,8 @@
       } else if (enemy.attackCooldown <= 0 && player.invulnerable <= 0) {
         player.health = Math.max(0, player.health - 10);
         player.invulnerable = 0.7;
+        player.damageTimer = 0.32;
+        player.damageDirection = Math.atan2(player.y - enemy.y, player.x - enemy.x);
         enemy.attackCooldown = 0.85;
         createParticles(player.x, player.y, "#ff765e", 8);
         playTone(75, 0.13, "sawtooth", 0.055);
@@ -238,6 +245,8 @@
         game.player.health = Math.max(0, game.player.health - 14);
         game.player.trapCooldown = 0.8;
         game.player.invulnerable = Math.max(game.player.invulnerable, 0.25);
+        game.player.damageTimer = 0.32;
+        game.player.damageDirection = Math.atan2(game.player.y - trap.y, game.player.x - trap.x);
         createParticles(game.player.x, game.player.y, "#ff765e", 10);
         playTone(90, 0.12, "sawtooth", 0.05);
         if (game.player.health <= 0) endGame();
@@ -471,78 +480,173 @@
 
   function drawPlayer() {
     const player = game.player;
-    if (player.invulnerable > 0 && Math.floor(game.time * 18) % 2 === 0) return;
+    const hurt = player.damageTimer > 0;
+    const damageAmount = player.damageTimer / 0.32;
+    const blink = player.invulnerable > 0 && Math.floor(game.time * 18) % 2 === 0;
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.globalAlpha = blink ? 0.48 : 1;
+    ctx.translate(
+      player.x + (hurt ? Math.cos(player.damageDirection) * damageAmount * 2 : 0),
+      player.y + (hurt ? Math.sin(player.damageDirection) * damageAmount * 2 : 0)
+    );
 
     ctx.fillStyle = "rgba(5, 8, 12, .32)";
     ctx.beginPath();
-    ctx.ellipse(0, 10, 17, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 11, 19, 8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const step = Math.sin(player.walkTime) * 2.2;
-    ctx.strokeStyle = "#292d36";
-    ctx.lineWidth = 5;
-    ctx.lineCap = "round";
+    ctx.save();
+    ctx.rotate(player.facing);
+
+    if (hurt) {
+      ctx.fillStyle = `rgba(255, 91, 73, ${0.1 + damageAmount * 0.12})`;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 23, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const step = Math.sin(player.walkTime) * 3;
+    ctx.fillStyle = "#24383b";
     ctx.beginPath();
-    ctx.moveTo(-5, 7); ctx.lineTo(-7 - step, 14);
-    ctx.moveTo(5, 7); ctx.lineTo(7 + step, 14);
+    ctx.moveTo(-7, -9);
+    ctx.quadraticCurveTo(-22, -7, -19 - step, 10);
+    ctx.lineTo(-8, 8);
+    ctx.lineTo(-4, 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#69a28b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-9, -4);
+    ctx.lineTo(-16 - step, 8);
     ctx.stroke();
 
-    ctx.fillStyle = "#d7f36a";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#303b42";
     ctx.beginPath();
-    ctx.ellipse(0, 1, 12, 14, 0, 0, Math.PI * 2);
+    ctx.moveTo(-3, 6);
+    ctx.lineTo(-4 + step, 13);
+    ctx.moveTo(4, 6);
+    ctx.lineTo(3 - step, 13);
+    ctx.stroke();
+    ctx.fillStyle = "#c5a975";
+    ctx.beginPath();
+    ctx.ellipse(-4 + step, 14, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(3 - step, 14, 5, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#a9c74a";
-    ctx.fillRect(-10, -2, 20, 5);
+
+    const armor = ctx.createLinearGradient(-8, -8, 10, 9);
+    armor.addColorStop(0, hurt ? "#ff9a79" : "#e4f87a");
+    armor.addColorStop(0.55, hurt ? "#d96554" : "#a9ce4f");
+    armor.addColorStop(1, hurt ? "#873f48" : "#557c45");
+    ctx.fillStyle = armor;
+    ctx.strokeStyle = "#e6d092";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-7, -8);
+    ctx.quadraticCurveTo(1, -12, 9, -7);
+    ctx.lineTo(11, 5);
+    ctx.quadraticCurveTo(1, 10, -9, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f0d48d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -5);
+    ctx.lineTo(7, 4);
+    ctx.stroke();
+    ctx.fillStyle = "#303b42";
+    ctx.fillRect(-7, 4, 17, 3);
+    ctx.fillStyle = "#e6c877";
+    ctx.fillRect(1, 4, 3, 3);
 
     ctx.fillStyle = "#e9c79b";
     ctx.beginPath();
-    ctx.arc(0, -13, 8.5, 0, Math.PI * 2);
+    ctx.ellipse(3, -13, 8, 8, -0.1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#343b45";
+    const helmet = ctx.createLinearGradient(-5, -23, 9, -8);
+    helmet.addColorStop(0, "#c8ded4");
+    helmet.addColorStop(0.45, "#647d7d");
+    helmet.addColorStop(1, "#344b55");
+    ctx.fillStyle = helmet;
+    ctx.strokeStyle = "#e2d18e";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(0, -16, 8.5, Math.PI, Math.PI * 2);
-    ctx.lineTo(7, -13);
-    ctx.lineTo(-7, -13);
+    ctx.moveTo(-6, -12);
+    ctx.quadraticCurveTo(-8, -25, 2, -25);
+    ctx.quadraticCurveTo(12, -24, 11, -13);
+    ctx.lineTo(7, -10);
+    ctx.lineTo(1, -12);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#2a2d32";
+    ctx.stroke();
+    ctx.fillStyle = "#e9c375";
     ctx.beginPath();
-    ctx.arc(3, -13, 1.2, 0, Math.PI * 2);
+    ctx.moveTo(-3, -23);
+    ctx.quadraticCurveTo(-8, -31, -1, -28);
+    ctx.lineTo(4, -24);
+    ctx.closePath();
     ctx.fill();
+    ctx.fillStyle = "#ffdc96";
+    ctx.beginPath();
+    ctx.ellipse(8, -13, 2.4, 1.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#26363c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(2, -9);
+    ctx.lineTo(9, -9);
+    ctx.stroke();
 
-    const swordAngle = player.facing + (player.attackTimer > 0 ? -0.5 : 0.24);
-    const swordLength = player.attackTimer > 0 ? 34 : 24;
+    ctx.fillStyle = "#728b82";
+    ctx.strokeStyle = "#d8c581";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(7, -4, 5, 5, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const swordOffset = player.attackTimer > 0 ? -0.62 : -0.16;
     ctx.save();
-    ctx.rotate(swordAngle);
+    ctx.translate(9, -2);
+    ctx.rotate(swordOffset);
     ctx.strokeStyle = "#b98f68";
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(4, 3);
-    ctx.lineTo(11, 3);
+    ctx.moveTo(-3, 2);
+    ctx.lineTo(5, 2);
     ctx.stroke();
-    ctx.strokeStyle = "#e5e9e2";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(10, 3);
-    ctx.lineTo(swordLength, 3);
-    ctx.stroke();
-    ctx.strokeStyle = "#a7bdc1";
+    ctx.fillStyle = "#c5d5d3";
+    ctx.strokeStyle = "#f3f5e8";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(12, 2);
-    ctx.lineTo(swordLength - 2, 2);
+    ctx.moveTo(4, 0);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(31, 1.5);
+    ctx.lineTo(26, 3);
+    ctx.lineTo(4, 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#fff4c9";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(7, 0.5);
+    ctx.lineTo(25, 0.5);
     ctx.stroke();
     ctx.restore();
 
     if (player.attackTimer > 0) {
-      ctx.strokeStyle = "rgba(228, 247, 146, .65)";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(228, 247, 146, .7)";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 45, player.facing - 0.72, player.facing + 0.72);
+      ctx.arc(1, -2, 35, -0.7, 0.7);
       ctx.stroke();
     }
+    ctx.restore();
     ctx.restore();
   }
 
