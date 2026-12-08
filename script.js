@@ -77,6 +77,7 @@
       player: createPlayer(),
       enemies: [],
       particles: [],
+      enemySpawnCount: 0,
       spawnRemaining: 3,
       spawnTimer: 0.5,
       waveDelay: 0
@@ -173,7 +174,7 @@
     createParticles(target.x, target.y, "#ffd77a", 7);
     playTone(110, 0.09, "square", 0.045);
     if (target.health <= 0) {
-      game.score += 100;
+      game.score += target.scoreValue;
       createParticles(target.x, target.y, "#ff765e", 13);
       game.enemies = game.enemies.filter(enemy => enemy !== target);
     }
@@ -193,6 +194,11 @@
   }
 
   function spawnEnemy() {
+    const type = game.enemySpawnCount % 3 === 2 ? "brute" : "raider";
+    game.enemySpawnCount += 1;
+    const isBrute = type === "brute";
+    const radius = isBrute ? 17 : 11;
+    const power = Math.floor((game.wave - 1) / 3);
     const margin = 30;
     let x = WIDTH / 2;
     let y = HEIGHT / 2;
@@ -204,17 +210,21 @@
       y = side >= 2
         ? randomBetween(ARENA.top + margin, ARENA.bottom - margin)
         : (side === 0 ? ARENA.top + margin : ARENA.bottom - margin);
-      if (canOccupy(x, y, 13)) break;
+      if (canOccupy(x, y, radius)) break;
     }
-    const power = Math.floor((game.wave - 1) / 3);
 
     game.enemies.push({
+      type,
       x,
       y,
-      radius: 13,
-      speed: 55 + Math.min(game.wave * 3, 32),
-      health: 1 + power,
-      maxHealth: 1 + power,
+      radius,
+      speed: isBrute
+        ? 42 + Math.min(game.wave * 1.5, 15)
+        : 88 + Math.min(game.wave * 2, 20),
+      damage: isBrute ? 18 : 8,
+      scoreValue: isBrute ? 150 : 100,
+      health: (isBrute ? 3 : 1) + power,
+      maxHealth: (isBrute ? 3 : 1) + power,
       attackCooldown: 0,
       phase: Math.random() * Math.PI * 2
     });
@@ -231,12 +241,12 @@
       if (distance > player.radius + enemy.radius + 3) {
         moveEntity(enemy, (dx / distance) * enemy.speed * dt, (dy / distance) * enemy.speed * dt);
       } else if (enemy.attackCooldown <= 0 && player.invulnerable <= 0) {
-        player.health = Math.max(0, player.health - 10);
+        player.health = Math.max(0, player.health - enemy.damage);
         player.invulnerable = 0.7;
         player.damageTimer = 0.32;
         player.damageDirection = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-        enemy.attackCooldown = 0.85;
-        createParticles(player.x, player.y, "#ff765e", 8);
+        enemy.attackCooldown = enemy.type === "brute" ? 1.05 : 0.72;
+        createParticles(player.x, player.y, enemy.type === "brute" ? "#a5b6e8" : "#ff765e", 8);
         playTone(75, 0.13, "sawtooth", 0.055);
         if (player.health <= 0) endGame();
       }
@@ -662,10 +672,34 @@
     ctx.translate(enemy.x, enemy.y);
     ctx.fillStyle = "rgba(5, 8, 12, .32)";
     ctx.beginPath();
-    ctx.ellipse(0, 9, 15, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 10, enemy.radius + 3, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     const bob = Math.sin(enemy.phase) * 1.5;
+    if (enemy.type === "brute") {
+      drawBrute(enemy, bob);
+    } else {
+      drawRaider(enemy, bob);
+    }
+
+    if (enemy.maxHealth > 1) {
+      const barWidth = enemy.type === "brute" ? 32 : 24;
+      const barY = -enemy.radius - 9;
+      ctx.fillStyle = "rgba(10, 12, 16, .8)";
+      ctx.fillRect(-barWidth / 2, barY, barWidth, 4);
+      ctx.fillStyle = enemy.type === "brute" ? "#a9c5ff" : "#ffbd69";
+      ctx.fillRect(-barWidth / 2, barY, barWidth * (enemy.health / enemy.maxHealth), 4);
+    }
+    ctx.restore();
+  }
+
+  function drawRaider(enemy, bob) {
+    ctx.fillStyle = "#342d38";
+    ctx.beginPath();
+    ctx.ellipse(-3, 9 + bob, 4, 3, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(4, 9 + bob, 4, 3, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = "#aa4b48";
     ctx.beginPath();
     ctx.arc(0, bob, enemy.radius, 0, Math.PI * 2);
@@ -683,14 +717,65 @@
     ctx.moveTo(-4, 5 + bob);
     ctx.lineTo(4, 5 + bob);
     ctx.stroke();
+  }
 
-    if (enemy.maxHealth > 1) {
-      ctx.fillStyle = "rgba(10, 12, 16, .65)";
-      ctx.fillRect(-12, -22, 24, 3);
-      ctx.fillStyle = "#ffbd69";
-      ctx.fillRect(-12, -22, 24 * (enemy.health / enemy.maxHealth), 3);
-    }
-    ctx.restore();
+  function drawBrute(enemy, bob) {
+    ctx.fillStyle = "#303848";
+    ctx.beginPath();
+    ctx.ellipse(-7, 8 + bob, 6, 5, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(7, 8 + bob, 6, 5, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#66748d";
+    ctx.beginPath();
+    ctx.moveTo(-13, -7 + bob);
+    ctx.lineTo(-10, -15 + bob);
+    ctx.lineTo(-5, -17 + bob);
+    ctx.lineTo(8, -15 + bob);
+    ctx.lineTo(14, -8 + bob);
+    ctx.lineTo(12, 6 + bob);
+    ctx.lineTo(5, 10 + bob);
+    ctx.lineTo(-9, 8 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#a8b8ce";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#8797b0";
+    ctx.beginPath();
+    ctx.ellipse(0, -5 + bob, 10, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#c5d0dc";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#e0e5e4";
+    ctx.beginPath();
+    ctx.moveTo(-8, -12 + bob);
+    ctx.lineTo(-14, -20 + bob);
+    ctx.lineTo(-3, -15 + bob);
+    ctx.closePath();
+    ctx.moveTo(8, -12 + bob);
+    ctx.lineTo(14, -20 + bob);
+    ctx.lineTo(4, -15 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffca78";
+    ctx.fillRect(-6, -7 + bob, 4, 3);
+    ctx.fillRect(3, -7 + bob, 4, 3);
+    ctx.strokeStyle = "#364155";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-5, 1 + bob);
+    ctx.lineTo(5, 1 + bob);
+    ctx.stroke();
+
+    ctx.fillStyle = "#45536b";
+    ctx.fillRect(-4, 4 + bob, 8, 4);
+    ctx.fillStyle = "#d38d59";
+    ctx.fillRect(-1, 5 + bob, 2, 2);
   }
 
   function drawParticles() {
