@@ -133,6 +133,7 @@
   const overlay = document.querySelector("#game-overlay");
   const startButton = document.querySelector("#start-button");
   const restartButton = document.querySelector("#restart-button");
+  const newCampaignButton = document.querySelector("#new-campaign-button");
   const pauseButton = document.querySelector("#pause-button");
   const healthFill = document.querySelector("#health-fill");
   const healthValue = document.querySelector("#health-value");
@@ -200,6 +201,7 @@
   let pixelRatio = 1;
   let lastTime = 0;
   let accumulator = 0;
+  let frameRequestId = null;
   let audioContext = null;
   let soundEnabled = false;
   let game;
@@ -231,6 +233,7 @@
   }
 
   function resetGame() {
+    stopAnimationLoop();
     game = {
       started: true,
       over: false,
@@ -242,6 +245,9 @@
       currentLevel: null,
       levelTimeRemaining: 0,
       levelTimeElapsed: 0,
+      levelStartingScore: 0,
+      levelStartingEnemiesDefeated: 0,
+      levelStartingHealth: 100,
       levelObjectiveComplete: false,
       enemiesDefeated: 0,
       levelCaptures: 0,
@@ -269,9 +275,10 @@
     overlay.classList.remove("is-paused");
     overlay.classList.remove("is-complete");
     restartButton.hidden = true;
+    newCampaignButton.hidden = true;
     lastTime = performance.now();
     accumulator = 0;
-    requestAnimationFrame(frame);
+    scheduleFrame();
   }
 
   function loadLevel(levelIndex) {
@@ -288,6 +295,9 @@
     game.currentLevel = level;
     game.levelTimeRemaining = level.timer;
     game.levelTimeElapsed = 0;
+    game.levelStartingScore = game.score;
+    game.levelStartingEnemiesDefeated = game.enemiesDefeated;
+    game.levelStartingHealth = game.player.health;
     game.levelObjectiveComplete = false;
     game.awaitingContinue = false;
     game.paused = false;
@@ -332,16 +342,33 @@
   }
 
   function frame(now) {
+    frameRequestId = null;
     if (!game.started) return;
     const elapsed = Math.max(0, (now - lastTime) / 1000);
     lastTime = now;
     accumulator += Math.min(elapsed, 0.25);
     while (accumulator >= FIXED_STEP && game.started) {
       update(FIXED_STEP);
+      if (!game.started) {
+        accumulator = 0;
+        break;
+      }
       accumulator -= FIXED_STEP;
     }
     draw();
-    if (game.started) requestAnimationFrame(frame);
+    scheduleFrame();
+  }
+
+  function scheduleFrame() {
+    if (game.started && frameRequestId === null) {
+      frameRequestId = requestAnimationFrame(frame);
+    }
+  }
+
+  function stopAnimationLoop() {
+    if (frameRequestId !== null) cancelAnimationFrame(frameRequestId);
+    frameRequestId = null;
+    accumulator = 0;
   }
 
   function update(dt) {
@@ -783,7 +810,9 @@
   }
 
   function showLevelComplete() {
+    if (!game.started || game.over || game.awaitingContinue || !game.levelObjectiveComplete) return;
     game.started = false;
+    stopAnimationLoop();
     game.awaitingContinue = true;
     game.screenEffect = null;
     updateHud();
@@ -796,8 +825,9 @@
       `You captured ${game.levelCaptures} enemies. Campaign score: ${game.score}. Next: ${nextLevel.name}.`;
     document.querySelector("#overlay-hint").textContent = "YOUR CAMPAIGN SCORE CARRIES FORWARD";
     startButton.innerHTML = 'CONTINUE <span aria-hidden="true">→</span>';
-    restartButton.textContent = "RESTART CAMPAIGN";
+    restartButton.textContent = "RESTART LEVEL";
     restartButton.hidden = false;
+    newCampaignButton.hidden = false;
     playSoundEffect("levelComplete");
     triggerScreenEffect("215, 243, 106", 0.1, 1.4, 0.24);
     statusTip.textContent = `Level ${levelNumber} complete. Continue to ${nextLevel.name}.`;
@@ -810,6 +840,7 @@
 
   function continueCampaign() {
     if (!game.awaitingContinue) return;
+    stopAnimationLoop();
     game.player.health = Math.min(100, game.player.health + 18);
     loadLevel(game.levelIndex + 1);
     game.started = true;
@@ -817,6 +848,7 @@
     game.paused = false;
     game.victory = false;
     restartButton.hidden = true;
+    newCampaignButton.hidden = true;
     updateHud();
     overlay.classList.add("is-hidden");
     overlay.classList.remove("is-victory");
@@ -824,7 +856,7 @@
     overlay.classList.remove("is-complete");
     lastTime = performance.now();
     accumulator = 0;
-    requestAnimationFrame(frame);
+    scheduleFrame();
   }
 
   function getTrapCycleState() {
@@ -1578,7 +1610,9 @@
   }
 
   function endGame(reason = "health") {
+    if (!game.started || game.over || game.awaitingContinue) return;
     game.started = false;
+    stopAnimationLoop();
     game.over = true;
     game.paused = false;
     game.screenEffect = null;
@@ -1603,10 +1637,12 @@
     if (timeExpired) statusTip.textContent = "Time expired before the level objective was complete.";
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = victory
-      ? 'PLAY AGAIN <span aria-hidden="true">→</span>'
-      : 'RETURN TO TITLE <span aria-hidden="true">→</span>';
-    restartButton.textContent = "RESTART CAMPAIGN";
-    restartButton.hidden = victory;
+      ? 'NEW CAMPAIGN <span aria-hidden="true">→</span>'
+      : 'RETRY LEVEL <span aria-hidden="true">→</span>';
+    restartButton.textContent = victory ? "REPLAY FINAL LEVEL" : "RESTART LEVEL";
+    restartButton.hidden = !victory;
+    newCampaignButton.hidden = victory;
+    newCampaignButton.textContent = "NEW CAMPAIGN";
     overlay.classList.toggle("is-victory", victory);
     overlay.classList.remove("is-paused");
     overlay.classList.remove("is-complete");
@@ -1651,7 +1687,7 @@
     return min + Math.random() * (max - min);
   }
 
-  function restartCampaign() {
+  function startNewCampaign() {
     document.querySelector("#overlay-eyebrow").textContent = `LEVEL 1: ${LEVEL_CONFIGS[0].name}`;
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
     document.querySelector("#overlay-copy").textContent = LEVEL_CONFIGS[0].tutorial.startCopy;
@@ -1660,17 +1696,43 @@
     resetGame();
   }
 
+  function restartCurrentLevel() {
+    stopAnimationLoop();
+    game.score = game.levelStartingScore;
+    game.enemiesDefeated = game.levelStartingEnemiesDefeated;
+    game.player.health = game.levelStartingHealth;
+    game.time = 0;
+    game.started = true;
+    game.over = false;
+    game.paused = false;
+    game.victory = false;
+    game.awaitingContinue = false;
+    game.levelObjectiveComplete = false;
+    loadLevel(game.levelIndex);
+    restartButton.hidden = true;
+    newCampaignButton.hidden = true;
+    overlay.classList.add("is-hidden");
+    overlay.classList.remove("is-victory");
+    overlay.classList.remove("is-paused");
+    overlay.classList.remove("is-complete");
+    lastTime = performance.now();
+    scheduleFrame();
+  }
+
   function pauseGame() {
     if (!game.started || game.paused || game.levelObjectiveComplete) return;
     game.started = false;
+    stopAnimationLoop();
     game.paused = true;
     game.screenEffect = null;
     keys.clear();
     touchControls.clear();
     updateHud();
     startButton.innerHTML = 'RESUME <span aria-hidden="true">→</span>';
-    restartButton.textContent = "RESTART CAMPAIGN";
+    restartButton.textContent = "RESTART LEVEL";
     restartButton.hidden = false;
+    newCampaignButton.hidden = false;
+    newCampaignButton.textContent = "NEW CAMPAIGN";
     document.querySelector("#overlay-eyebrow").textContent = `LEVEL ${game.levelIndex + 1}: ${game.currentLevel.name}`;
     document.querySelector("#overlay-title").innerHTML = 'GAME <span>PAUSED</span>';
     document.querySelector("#overlay-copy").textContent = "Take a breather, warrior. The arena is frozen until you resume.";
@@ -1686,6 +1748,7 @@
     game.paused = false;
     game.started = true;
     restartButton.hidden = true;
+    newCampaignButton.hidden = true;
     overlay.classList.remove("is-paused");
     overlay.classList.add("is-hidden");
     keys.clear();
@@ -1693,26 +1756,7 @@
     updateHud();
     lastTime = performance.now();
     accumulator = 0;
-    requestAnimationFrame(frame);
-  }
-
-  function returnToTitle() {
-    game.started = false;
-    game.over = false;
-    game.paused = false;
-    game.awaitingContinue = false;
-    game.victory = false;
-    pauseButton.hidden = true;
-    restartButton.hidden = true;
-    document.querySelector("#overlay-eyebrow").textContent = `LEVEL 1: ${LEVEL_CONFIGS[0].name}`;
-    document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
-    document.querySelector("#overlay-copy").textContent = LEVEL_CONFIGS[0].tutorial.startCopy;
-    document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
-    startButton.innerHTML = 'START GAME <span aria-hidden="true">→</span>';
-    overlay.classList.remove("is-paused");
-    overlay.classList.remove("is-victory");
-    overlay.classList.remove("is-hidden");
-    updateHud();
+    scheduleFrame();
   }
 
   startButton.addEventListener("click", () => {
@@ -1724,14 +1768,19 @@
       continueCampaign();
       return;
     }
-    if (game.over && !game.victory) {
-      returnToTitle();
+    if (game.over && game.victory) {
+      startNewCampaign();
       return;
     }
-    restartCampaign();
+    if (game.over) {
+      restartCurrentLevel();
+      return;
+    }
+    startNewCampaign();
   });
 
-  restartButton.addEventListener("click", restartCampaign);
+  restartButton.addEventListener("click", restartCurrentLevel);
+  newCampaignButton.addEventListener("click", startNewCampaign);
   pauseButton.addEventListener("click", pauseGame);
 
   soundToggle.addEventListener("click", () => {
@@ -1796,6 +1845,9 @@
     currentLevel: LEVEL_CONFIGS[0],
     levelTimeRemaining: LEVEL_CONFIGS[0].timer,
     levelTimeElapsed: 0,
+    levelStartingScore: 0,
+    levelStartingEnemiesDefeated: 0,
+    levelStartingHealth: 100,
     levelObjectiveComplete: false,
     awaitingContinue: false,
     enemiesDefeated: 0,
@@ -1818,5 +1870,7 @@
     waveDelay: 0,
     tipTimer: 0
   };
+  newCampaignButton.hidden = true;
+  updateHud();
   resizeCanvas();
 })();
