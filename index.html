@@ -41,7 +41,7 @@
         </div>
 
         <div class="canvas-wrap">
-          <canvas id="game-canvas" width="960" height="540" aria-label="Battle arena. Move with WASD or arrow keys and attack with Space.">
+          <canvas id="game-canvas" width="960" height="540" aria-label="Battle arena. Move with WASD or arrow keys and place a trap with Space.">
             Your browser does not support HTML5 Canvas.
           </canvas>
           <div class="game-overlay" id="game-overlay">
@@ -50,14 +50,20 @@
               <h1 id="overlay-title">TRAP <span>WARRIOR</span></h1>
               <p class="overlay-copy" id="overlay-copy">Fight through the waves. Watch your step.</p>
               <button class="primary-button" id="start-button" type="button">ENTER THE ARENA <span aria-hidden="true">→</span></button>
-              <p class="overlay-hint" id="overlay-hint">WASD / ARROWS TO MOVE <i>•</i> SPACE TO STRIKE</p>
+              <p class="overlay-hint" id="overlay-hint">WASD / ARROWS TO MOVE <i>•</i> SPACE TO PLACE TRAP</p>
             </div>
           </div>
         </div>
 
         <footer class="game-footer">
           <div class="footer-tip"><span class="tip-icon" aria-hidden="true">✦</span><span id="status-tip">Stay moving. The arena won't wait.</span></div>
-          <div class="footer-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span><kbd class="space-key">SPACE</kbd><span>ATTACK</span></div>
+          <div class="trap-status" id="trap-status" aria-live="polite">
+            <span class="trap-status-label">TRAP</span>
+            <span class="trap-status-state" id="trap-state">READY</span>
+            <span class="trap-cooldown-track"><span id="trap-cooldown-fill"></span></span>
+            <span class="trap-count" id="trap-count">0/3</span>
+          </div>
+          <div class="footer-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span><kbd class="space-key">SPACE</kbd><span>PLACE TRAP</span></div>
         </footer>
       </section>
 
@@ -66,7 +72,7 @@
           <button type="button" data-control="up" aria-label="Move up">▲</button>
           <div><button type="button" data-control="left" aria-label="Move left">◀</button><button type="button" data-control="down" aria-label="Move down">▼</button><button type="button" data-control="right" aria-label="Move right">▶</button></div>
         </div>
-        <button class="attack-button" type="button" data-control="attack">STRIKE</button>
+        <button class="trap-button" type="button" data-control="trap" aria-label="Place trap">PLACE TRAP</button>
       </div>
 
       <p class="page-note">A LITTLE COURAGE GOES A LONG WAY <span>◆</span> GOOD LUCK, WARRIOR</p>

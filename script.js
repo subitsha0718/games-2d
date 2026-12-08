@@ -4,6 +4,11 @@
   const WIDTH = 960;
   const HEIGHT = 540;
   const FIXED_STEP = 1 / 60;
+  const MAX_PLACED_TRAPS = 3;
+  const TRAP_COOLDOWN = 4;
+  const TRAP_TRIGGER_RADIUS = 58;
+  const TRAP_ARM_TIME = 0.45;
+  const TRAP_LIFETIME = 14;
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -14,6 +19,10 @@
   const waveValue = document.querySelector("#wave-value");
   const scoreValue = document.querySelector("#score-value");
   const statusTip = document.querySelector("#status-tip");
+  const trapStatus = document.querySelector("#trap-status");
+  const trapState = document.querySelector("#trap-state");
+  const trapCooldownFill = document.querySelector("#trap-cooldown-fill");
+  const trapCount = document.querySelector("#trap-count");
   const soundToggle = document.querySelector("#sound-toggle");
   const soundState = document.querySelector("#sound-state");
 
@@ -57,12 +66,11 @@
       speed: 218,
       health: 100,
       facing: 0,
-      attackTimer: 0,
-      attackCooldown: 0,
       invulnerable: 0,
       damageTimer: 0,
       damageDirection: 0,
       trapCooldown: 0,
+      placeTrapCooldown: 0,
       walkTime: 0
     };
   }
@@ -76,6 +84,7 @@
       score: 0,
       player: createPlayer(),
       enemies: [],
+      placedTraps: [],
       particles: [],
       enemySpawnCount: 0,
       spawnRemaining: 3,
@@ -84,7 +93,7 @@
     };
     updateHud();
     overlay.classList.add("is-hidden");
-    statusTip.textContent = "Stay moving. The arena won't wait.";
+    statusTip.textContent = "Place a trap, then lead enemies into its radius.";
     lastTime = performance.now();
     accumulator = 0;
     requestAnimationFrame(frame);
@@ -106,15 +115,15 @@
   function update(dt) {
     game.time += dt;
     const player = game.player;
-    player.attackTimer = Math.max(0, player.attackTimer - dt);
-    player.attackCooldown = Math.max(0, player.attackCooldown - dt);
     player.invulnerable = Math.max(0, player.invulnerable - dt);
     player.damageTimer = Math.max(0, player.damageTimer - dt);
     player.trapCooldown = Math.max(0, player.trapCooldown - dt);
+    player.placeTrapCooldown = Math.max(0, player.placeTrapCooldown - dt);
 
     movePlayer(dt);
     updateTraps();
     updateEnemies(dt);
+    updatePlacedTraps(dt);
     updateParticles(dt);
     updateWaves(dt);
     updateHud();
@@ -153,44 +162,30 @@
     );
   }
 
-  function tryAttack() {
-    if (!game.started || game.over || game.player.attackCooldown > 0) return;
+  function placeTrap() {
+    if (!game.started || game.over) return;
     const player = game.player;
-    const target = nearestEnemy(player.x, player.y);
-    if (target) player.facing = Math.atan2(target.y - player.y, target.x - player.x);
+    if (player.placeTrapCooldown > 0 || game.placedTraps.length >= MAX_PLACED_TRAPS) return;
 
-    player.attackCooldown = 0.36;
-    player.attackTimer = 0.2;
-    playTone(210, 0.07, "sawtooth", 0.035);
-
-    if (!target) return;
-    const distance = Math.hypot(target.x - player.x, target.y - player.y);
-    const angle = Math.atan2(target.y - player.y, target.x - player.x);
-    if (distance > 88 || Math.abs(angleDifference(angle, player.facing)) > 1.18) return;
-
-    target.health -= 1;
-    const knockback = 24;
-    moveEntity(target, Math.cos(angle) * knockback, Math.sin(angle) * knockback);
-    createParticles(target.x, target.y, "#ffd77a", 7);
-    playTone(110, 0.09, "square", 0.045);
-    if (target.health <= 0) {
-      game.score += target.scoreValue;
-      createParticles(target.x, target.y, "#ff765e", 13);
-      game.enemies = game.enemies.filter(enemy => enemy !== target);
-    }
-  }
-
-  function nearestEnemy(x, y) {
-    let nearest = null;
-    let nearestDistance = Infinity;
-    for (const enemy of game.enemies) {
-      const distance = Math.hypot(enemy.x - x, enemy.y - y);
-      if (distance < nearestDistance) {
-        nearest = enemy;
-        nearestDistance = distance;
-      }
-    }
-    return nearest;
+    const radius = Math.min(
+      TRAP_TRIGGER_RADIUS,
+      player.x - ARENA.left,
+      ARENA.right - player.x,
+      player.y - ARENA.top,
+      ARENA.bottom - player.y
+    );
+    game.placedTraps.push({
+      x: player.x,
+      y: player.y,
+      radius,
+      armTimer: TRAP_ARM_TIME,
+      lifetime: TRAP_LIFETIME
+    });
+    player.placeTrapCooldown = TRAP_COOLDOWN;
+    createParticles(player.x, player.y, "#d7f36a", 9);
+    playTone(360, 0.11, "triangle", 0.045);
+    updateHud();
+    draw();
   }
 
   function spawnEnemy() {
@@ -318,6 +313,40 @@
     }
   }
 
+  function updatePlacedTraps(dt) {
+    const remaining = [];
+    for (const trap of game.placedTraps) {
+      trap.armTimer = Math.max(0, trap.armTimer - dt);
+      trap.lifetime -= dt;
+      if (trap.lifetime <= 0) continue;
+      if (trap.armTimer > 0) {
+        remaining.push(trap);
+        continue;
+      }
+
+      const caught = game.enemies.filter(enemy =>
+        Math.hypot(enemy.x - trap.x, enemy.y - trap.y) <= trap.radius + enemy.radius
+      );
+      if (caught.length === 0) {
+        remaining.push(trap);
+        continue;
+      }
+
+      for (const enemy of caught) {
+        enemy.health -= 3;
+        createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : "#ffd77a", 9);
+        if (enemy.health <= 0) {
+          game.score += enemy.scoreValue;
+          createParticles(enemy.x, enemy.y, "#ff765e", 13);
+        }
+      }
+      game.enemies = game.enemies.filter(enemy => enemy.health > 0);
+      createParticles(trap.x, trap.y, "#d7f36a", 16);
+      playTone(150, 0.18, "triangle", 0.06);
+    }
+    game.placedTraps = remaining;
+  }
+
   function updateWaves(dt) {
     if (game.spawnRemaining > 0) {
       game.spawnTimer -= dt;
@@ -344,7 +373,7 @@
       game.waveDelay = 0;
       statusTip.textContent = game.time % 7 > 2.2 && game.time % 7 < 4.5
         ? "The floor traps are waking up!"
-        : "Keep your distance. Strike when they get close.";
+        : "Stay mobile. Lead enemies into your traps.";
     }
   }
 
@@ -383,6 +412,7 @@
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
     drawArena();
     drawTraps();
+    drawPlacedTraps();
     drawObstacles();
     for (const enemy of game.enemies) drawEnemy(enemy);
     drawPlayer();
@@ -541,6 +571,53 @@
     }
   }
 
+  function drawPlacedTraps() {
+    for (const trap of game.placedTraps) {
+      const arming = trap.armTimer > 0;
+      ctx.save();
+      ctx.translate(trap.x, trap.y);
+      ctx.fillStyle = arming ? "rgba(255, 190, 94, .08)" : "rgba(215, 243, 106, .07)";
+      ctx.beginPath();
+      ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = arming ? "rgba(255, 190, 94, .82)" : "rgba(215, 243, 106, .82)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#1c2b2b";
+      ctx.strokeStyle = arming ? "#ffc16b" : "#d7f36a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.rotate(game.time * 0.8);
+      ctx.strokeStyle = "#d7f36a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.moveTo(0, -7);
+      ctx.lineTo(0, 7);
+      ctx.stroke();
+
+      if (arming) {
+        const progress = 1 - trap.armTimer / TRAP_ARM_TIME;
+        ctx.strokeStyle = "#fff0bc";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawPlayer() {
     const player = game.player;
     const hurt = player.damageTimer > 0;
@@ -672,10 +749,9 @@
     ctx.fill();
     ctx.stroke();
 
-    const swordOffset = player.attackTimer > 0 ? -0.62 : -0.16;
     ctx.save();
     ctx.translate(9, -2);
-    ctx.rotate(swordOffset);
+    ctx.rotate(-0.16);
     ctx.strokeStyle = "#b98f68";
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -702,13 +778,6 @@
     ctx.stroke();
     ctx.restore();
 
-    if (player.attackTimer > 0) {
-      ctx.strokeStyle = "rgba(228, 247, 146, .7)";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(1, -2, 35, -0.7, 0.7);
-      ctx.stroke();
-    }
     ctx.restore();
     ctx.restore();
   }
@@ -857,6 +926,17 @@
     healthValue.textContent = String(health);
     waveValue.textContent = String(game.wave).padStart(2, "0");
     scoreValue.textContent = String(game.score).padStart(4, "0");
+
+    const activeCount = game.placedTraps.length;
+    const full = activeCount >= MAX_PLACED_TRAPS;
+    const cooldown = game.player.placeTrapCooldown;
+    const ready = cooldown <= 0 && !full;
+    trapState.textContent = full ? "FULL" : cooldown > 0 ? `${Math.ceil(cooldown)}s` : "READY";
+    trapCount.textContent = `${activeCount}/${MAX_PLACED_TRAPS}`;
+    trapCooldownFill.style.width = `${clamp(1 - cooldown / TRAP_COOLDOWN, 0, 1) * 100}%`;
+    trapStatus.classList.toggle("is-ready", ready);
+    trapStatus.classList.toggle("is-full", full);
+    trapStatus.setAttribute("aria-label", `Trap ${trapState.textContent}; ${activeCount} of ${MAX_PLACED_TRAPS} active`);
   }
 
   function endGame() {
@@ -865,7 +945,7 @@
     document.querySelector("#overlay-eyebrow").textContent = "THE ARENA CLAIMS ANOTHER";
     document.querySelector("#overlay-title").innerHTML = 'GAME <span>OVER</span>';
     document.querySelector("#overlay-copy").textContent = `You reached wave ${game.wave} with ${game.score} points. Ready for another round?`;
-    document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO STRIKE";
+    document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'FIGHT AGAIN <span aria-hidden="true">→</span>';
     overlay.classList.remove("is-hidden");
   }
@@ -902,7 +982,7 @@
     document.querySelector("#overlay-eyebrow").textContent = "THE ARENA AWAITS";
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
     document.querySelector("#overlay-copy").textContent = "Fight through the waves. Watch your step.";
-    document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO STRIKE";
+    document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'ENTER THE ARENA <span aria-hidden="true">→</span>';
     resetGame();
   });
@@ -918,7 +998,7 @@
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(key)) event.preventDefault();
     keys.add(key);
-    if (key === " " && !event.repeat) tryAttack();
+    if (key === " " && !event.repeat) placeTrap();
   });
 
   window.addEventListener("keyup", event => {
@@ -934,8 +1014,9 @@
     button.addEventListener("pointerdown", event => {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
-      if (control === "attack") {
-        tryAttack();
+      if (control === "trap") {
+        button.classList.add("is-pressed");
+        placeTrap();
       } else {
         touchControls.add(control);
         button.classList.add("is-pressed");
@@ -958,6 +1039,7 @@
     score: 0,
     player: createPlayer(),
     enemies: [],
+    placedTraps: [],
     particles: []
   };
   resizeCanvas();
