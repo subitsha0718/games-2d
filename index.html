@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111522">
+    <title>TRAP WARRIOR</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Trap Warrior home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>TRAP <b>WARRIOR</b></span>
+        </a>
+        <p class="topbar-note">SURVIVE THE ARENA</p>
+        <button class="sound-button" id="sound-toggle" type="button" aria-pressed="false">
+          <span aria-hidden="true">♪</span> SOUND <b id="sound-state">OFF</b>
+        </button>
+      </header>
+
+      <section class="game-card" aria-label="Trap Warrior game">
+        <div class="game-hud">
+          <div class="hud-block health-block">
+            <span class="hud-label">HEALTH</span>
+            <div class="health-track" aria-label="Player health">
+              <div class="health-fill" id="health-fill"></div>
+            </div>
+            <span class="health-value" id="health-value">100</span>
+          </div>
+          <div class="hud-block wave-block">
+            <span class="hud-label">WAVE</span>
+            <strong id="wave-value">1</strong>
+          </div>
+          <div class="hud-block score-block">
+            <span class="hud-label">SCORE</span>
+            <strong id="score-value">0000</strong>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game-canvas" width="960" height="540" aria-label="Battle arena. Move with WASD or arrow keys and attack with Space.">
+            Your browser does not support HTML5 Canvas.
+          </canvas>
+          <div class="game-overlay" id="game-overlay">
+            <div class="overlay-content">
+              <p class="eyebrow" id="overlay-eyebrow">THE ARENA AWAITS</p>
+              <h1 id="overlay-title">TRAP <span>WARRIOR</span></h1>
+              <p class="overlay-copy" id="overlay-copy">Fight through the waves. Watch your step.</p>
+              <button class="primary-button" id="start-button" type="button">ENTER THE ARENA <span aria-hidden="true">→</span></button>
+              <p class="overlay-hint" id="overlay-hint">WASD / ARROWS TO MOVE <i>•</i> SPACE TO STRIKE</p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="game-footer">
+          <div class="footer-tip"><span class="tip-icon" aria-hidden="true">✦</span><span id="status-tip">Stay moving. The arena won't wait.</span></div>
+          <div class="footer-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span><kbd class="space-key">SPACE</kbd><span>ATTACK</span></div>
+        </footer>
+      </section>
+
+      <div class="mobile-controls" aria-label="Touch controls">
+        <div class="direction-pad">
+          <button type="button" data-control="up" aria-label="Move up">▲</button>
+          <div><button type="button" data-control="left" aria-label="Move left">◀</button><button type="button" data-control="down" aria-label="Move down">▼</button><button type="button" data-control="right" aria-label="Move right">▶</button></div>
+        </div>
+        <button class="attack-button" type="button" data-control="attack">STRIKE</button>
+      </div>
+
+      <p class="page-note">A LITTLE COURAGE GOES A LONG WAY <span>◆</span> GOOD LUCK, WARRIOR</p>
+    </main>
+  </body>
+</html>
