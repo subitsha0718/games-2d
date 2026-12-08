@@ -3,6 +3,7 @@
 
   const WIDTH = 960;
   const HEIGHT = 540;
+  const FIXED_STEP = 1 / 60;
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -34,6 +35,7 @@
 
   let pixelRatio = 1;
   let lastTime = 0;
+  let accumulator = 0;
   let audioContext = null;
   let soundEnabled = false;
   let game;
@@ -83,14 +85,19 @@
     overlay.classList.add("is-hidden");
     statusTip.textContent = "Stay moving. The arena won't wait.";
     lastTime = performance.now();
+    accumulator = 0;
     requestAnimationFrame(frame);
   }
 
   function frame(now) {
     if (!game.started) return;
-    const dt = Math.min((now - lastTime) / 1000, 0.04);
+    const elapsed = Math.max(0, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
+    accumulator += Math.min(elapsed, 0.25);
+    while (accumulator >= FIXED_STEP && game.started) {
+      update(FIXED_STEP);
+      accumulator -= FIXED_STEP;
+    }
     draw();
     if (game.started) requestAnimationFrame(frame);
   }
