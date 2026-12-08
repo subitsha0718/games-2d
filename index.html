@@ -16,9 +16,14 @@
           <span>TRAP <b>WARRIOR</b></span>
         </a>
         <p class="topbar-note">SURVIVE THE ARENA</p>
-        <button class="sound-button" id="sound-toggle" type="button" aria-pressed="false">
-          <span aria-hidden="true">♪</span> SOUND <b id="sound-state">OFF</b>
-        </button>
+        <div class="topbar-actions">
+          <button class="sound-button" id="pause-button" type="button" aria-label="Pause game" title="Pause (Escape)" hidden>
+            <span aria-hidden="true">Ⅱ</span> PAUSE
+          </button>
+          <button class="sound-button" id="sound-toggle" type="button" aria-pressed="false">
+            <span aria-hidden="true">♪</span> SOUND <b id="sound-state">OFF</b>
+          </button>
+        </div>
       </header>
 
       <section class="game-card" aria-label="Trap Warrior game">
@@ -76,13 +81,16 @@
           <canvas id="game-canvas" width="960" height="540" aria-label="Battle arena. Move with WASD or arrow keys and place a trap with Space.">
             Your browser does not support HTML5 Canvas.
           </canvas>
-          <div class="game-overlay" id="game-overlay">
+          <div class="game-overlay" id="game-overlay" role="dialog" aria-labelledby="overlay-title">
             <div class="overlay-content">
               <p class="eyebrow" id="overlay-eyebrow">LEVEL 1: TRAP TRAINING</p>
               <h1 id="overlay-title">TRAP <span>WARRIOR</span></h1>
               <p class="overlay-copy" id="overlay-copy">TRAP TRAINING: Move with WASD or the arrow keys. Press SPACE to place a trap, then retreat to lure both Raiders into its ring.</p>
-              <button class="primary-button" id="start-button" type="button">ENTER THE ARENA <span aria-hidden="true">→</span></button>
-              <p class="overlay-hint" id="overlay-hint">WASD / ARROWS TO MOVE <i>•</i> SPACE TO PLACE TRAP</p>
+              <div class="overlay-actions">
+                <button class="primary-button" id="start-button" type="button">START GAME <span aria-hidden="true">→</span></button>
+                <button class="secondary-button" id="restart-button" type="button" hidden>RESTART GAME</button>
+              </div>
+              <p class="overlay-hint" id="overlay-hint">WASD / ARROWS MOVE <i>•</i> SPACE TRAP <i>•</i> ESC PAUSE</p>
             </div>
           </div>
         </div>
@@ -95,7 +103,7 @@
             <span class="trap-cooldown-track"><span id="trap-cooldown-fill"></span></span>
             <span class="trap-count" id="trap-count">0/3</span>
           </div>
-          <div class="footer-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span><kbd class="space-key">SPACE</kbd><span>PLACE TRAP</span></div>
+          <div class="footer-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span><kbd class="space-key">SPACE</kbd><span>PLACE TRAP</span><kbd>ESC</kbd><span>PAUSE</span></div>
         </footer>
       </section>
 

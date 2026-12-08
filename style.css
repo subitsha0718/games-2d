@@ -63,7 +63,7 @@ button { font: inherit; }
 }
 
 .topbar-note, .page-note, .hud-label, .eyebrow, .overlay-hint, .footer-controls,
-.sound-button, .primary-button {
+.sound-button, .primary-button, .secondary-button {
   font-family: "DM Mono", monospace;
   letter-spacing: .09em;
 }
@@ -73,6 +73,8 @@ button { font: inherit; }
   color: #788196;
   font-size: 10px;
 }
+
+.topbar-actions { display: flex; align-items: center; gap: 8px; }
 
 .sound-button {
   padding: 9px 11px;
@@ -169,6 +171,7 @@ button { font: inherit; }
   animation: victory-reveal .7s ease-out both;
 }
 
+.game-overlay.is-paused { background: rgba(15, 19, 29, .76); }
 .game-overlay.is-victory .overlay-content { animation: victory-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
 .game-overlay.is-victory .overlay-content h1 span { text-shadow: 0 0 28px rgba(215, 243, 106, .48); }
 
@@ -178,6 +181,7 @@ button { font: inherit; }
 .overlay-content h1 { margin: 0; font: 900 clamp(42px, 8vw, 78px)/.95 "Barlow Condensed", sans-serif; letter-spacing: .015em; }
 .overlay-content h1 span { color: var(--lime); }
 .overlay-copy { margin: 13px 0 22px; color: #c1c5ce; font-size: 14px; }
+.overlay-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 @keyframes victory-reveal {
   from { opacity: 0; }
@@ -202,8 +206,24 @@ button { font: inherit; }
   transition: transform .16s ease, background .16s ease;
 }
 
+.secondary-button {
+  min-height: 45px;
+  padding: 0 18px;
+  border: 1px solid #576176;
+  border-radius: 6px;
+  background: #222a3a;
+  color: #d7dce5;
+  font-size: 9px;
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+
+.secondary-button[hidden] { display: none; }
 .primary-button:hover { transform: translateY(-2px); background: #e4ff83; }
+.secondary-button:hover { transform: translateY(-2px); border-color: var(--lime); background: #2d3748; }
 .primary-button span { margin-left: 13px; font-size: 16px; }
+.primary-button:focus-visible, .secondary-button:focus-visible, .sound-button:focus-visible,
+.mobile-controls button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
 .overlay-hint { margin: 16px 0 0; color: #9da4b2; font-size: 8px; }
 .overlay-hint i { padding: 0 6px; color: var(--lime); font-style: normal; }
 
