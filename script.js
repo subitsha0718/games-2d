@@ -10,6 +10,7 @@
   const TRAP_ARM_TIME = 0.45;
   const TRAP_LIFETIME = 14;
   const TRAP_ACTIVATION_TIME = 0.55;
+  const PLAYER_INVULNERABILITY_TIME = 1;
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -126,7 +127,11 @@
 
     movePlayer(dt);
     updateTraps();
+    if (!game.started) return;
     updateEnemies(dt);
+    if (!game.started) return;
+    resolvePlayerEnemyCollisions();
+    if (!game.started) return;
     updatePlacedTraps(dt);
     updateParticles(dt);
     updateFeedbacks(dt);
@@ -153,7 +158,9 @@
   }
 
   function moveEntity(entity, dx, dy) {
-    const boundaryRadius = entity.boundaryRadius || entity.radius;
+    const boundaryRadius = typeof entity.boundaryRadius === "number"
+      ? entity.boundaryRadius
+      : entity.radius;
     const nextX = clamp(entity.x + dx, ARENA.left + boundaryRadius, ARENA.right - boundaryRadius);
     if (canOccupy(nextX, entity.y, entity.radius)) entity.x = nextX;
 
@@ -162,9 +169,26 @@
   }
 
   function canOccupy(x, y, radius) {
-    return obstacles.every(obstacle =>
-      Math.hypot(x - obstacle.x, y - obstacle.y) >= radius + obstacle.radius
-    );
+    const entity = { x, y, radius };
+    return obstacles.every(obstacle => !circlesOverlap(entity, obstacle));
+  }
+
+  function circlesOverlap(first, second) {
+    return Math.hypot(first.x - second.x, first.y - second.y) <= first.radius + second.radius;
+  }
+
+  function damagePlayer(amount, sourceX, sourceY, particleColor, particleCount) {
+    const player = game.player;
+    if (!game.started || player.invulnerable > 0) return false;
+
+    player.health = Math.max(0, player.health - amount);
+    player.invulnerable = PLAYER_INVULNERABILITY_TIME;
+    player.damageTimer = 0.32;
+    player.damageDirection = Math.atan2(player.y - sourceY, player.x - sourceX);
+    createParticles(player.x, player.y, particleColor, particleCount);
+    playTone(75, 0.13, "sawtooth", 0.055);
+    if (player.health <= 0) endGame();
+    return true;
   }
 
   function placeTrap() {
@@ -291,14 +315,14 @@
         moveEnemy(enemy, dx / distance, dy / distance, enemy.speed * 0.42, dt);
         if (enemy.stateTimer <= 0) {
           const attackDistance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
-          if (attackDistance <= enemy.attackRange && player.invulnerable <= 0) {
-            player.health = Math.max(0, player.health - enemy.damage);
-            player.invulnerable = 0.7;
-            player.damageTimer = 0.32;
-            player.damageDirection = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-            createParticles(player.x, player.y, enemy.type === "brute" ? "#a5b6e8" : "#ff765e", 8);
-            playTone(75, 0.13, "sawtooth", 0.055);
-            if (player.health <= 0) endGame();
+          if (attackDistance <= enemy.attackRange) {
+            damagePlayer(
+              enemy.damage,
+              enemy.x,
+              enemy.y,
+              enemy.type === "brute" ? "#a5b6e8" : "#ff765e",
+              8
+            );
           }
           enemy.state = "recover";
           enemy.stateTimer = enemy.type === "brute" ? 1.35 : 1;
@@ -311,6 +335,35 @@
       }
 
       if (!game.started) break;
+    }
+  }
+
+  function resolvePlayerEnemyCollisions() {
+    const player = game.player;
+    for (const enemy of game.enemies) {
+      if (!circlesOverlap(player, enemy)) continue;
+
+      const dx = enemy.x - player.x;
+      const dy = enemy.y - player.y;
+      const distance = Math.hypot(dx, dy);
+      const normalX = distance > 0 ? dx / distance : 1;
+      const normalY = distance > 0 ? dy / distance : 0;
+      const overlap = player.radius + enemy.radius - distance;
+
+      moveEntity(enemy, normalX * overlap, normalY * overlap);
+      const remainingOverlap = player.radius + enemy.radius - Math.hypot(enemy.x - player.x, enemy.y - player.y);
+      if (remainingOverlap > 0) {
+        moveEntity(player, -normalX * remainingOverlap, -normalY * remainingOverlap);
+      }
+
+      damagePlayer(
+        enemy.damage,
+        enemy.x,
+        enemy.y,
+        enemy.type === "brute" ? "#a5b6e8" : "#ff765e",
+        8
+      );
+      if (!game.started) return;
     }
   }
 
@@ -330,17 +383,11 @@
     const isActive = cycle >= 3 && cycle < 4.25;
     if (!isActive || game.player.trapCooldown > 0) return;
     for (const trap of traps) {
-      if (Math.hypot(game.player.x - trap.x, game.player.y - trap.y) < trap.radius + game.player.radius - 3) {
-        game.player.health = Math.max(0, game.player.health - 14);
-        game.player.trapCooldown = 0.8;
-        game.player.invulnerable = Math.max(game.player.invulnerable, 0.25);
-        game.player.damageTimer = 0.32;
-        game.player.damageDirection = Math.atan2(game.player.y - trap.y, game.player.x - trap.x);
-        createParticles(game.player.x, game.player.y, "#ff765e", 10);
-        playTone(90, 0.12, "sawtooth", 0.05);
-        if (game.player.health <= 0) endGame();
-        break;
-      }
+      const distance = Math.hypot(game.player.x - trap.x, game.player.y - trap.y);
+      if (distance >= trap.radius + game.player.radius - 3) continue;
+      game.player.trapCooldown = 0.8;
+      damagePlayer(14, trap.x, trap.y, "#ff765e", 10);
+      break;
     }
   }
 
@@ -364,9 +411,7 @@
         continue;
       }
 
-      const target = game.enemies.find(enemy =>
-        Math.hypot(enemy.x - trap.x, enemy.y - trap.y) <= trap.radius + enemy.radius
-      );
+      const target = game.enemies.find(enemy => !enemy.captured && circlesOverlap(enemy, trap));
       if (!target) {
         remaining.push(trap);
         continue;
@@ -379,7 +424,7 @@
   }
 
   function captureEnemy(enemy, trap) {
-    if (enemy.captured || trap.state !== "armed") return;
+    if (enemy.captured || trap.state !== "armed" || !game.enemies.includes(enemy)) return;
     enemy.captured = true;
     trap.state = "triggered";
     trap.activationTimer = TRAP_ACTIVATION_TIME;
@@ -1042,6 +1087,7 @@
   function endGame() {
     game.started = false;
     game.over = true;
+    updateHud();
     document.querySelector("#overlay-eyebrow").textContent = "THE ARENA CLAIMS ANOTHER";
     document.querySelector("#overlay-title").innerHTML = 'GAME <span>OVER</span>';
     document.querySelector("#overlay-copy").textContent = `You reached wave ${game.wave} with ${game.score} points. Ready for another round?`;
