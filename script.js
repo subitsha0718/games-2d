@@ -206,6 +206,7 @@
       enemiesDefeated: 0,
       levelCaptures: 0,
       objectiveTarget: 0,
+      awaitingContinue: false,
       player: createPlayer(),
       enemies: [],
       placedTraps: [],
@@ -244,6 +245,7 @@
     game.levelTimeRemaining = level.timer;
     game.levelTimeElapsed = 0;
     game.levelObjectiveComplete = false;
+    game.awaitingContinue = false;
     game.victoryCelebration = false;
     game.victoryBurstTimer = 0;
     game.victoryBurstCount = 0;
@@ -313,11 +315,11 @@
     player.placeTrapCooldown = Math.max(0, player.placeTrapCooldown - dt);
     game.tipTimer = Math.max(0, game.tipTimer - dt);
 
-    if (game.victoryCelebration) {
+    if (game.levelObjectiveComplete) {
       updatePlacedTraps(dt);
       updateParticles(dt);
       updateFeedbacks(dt);
-      updateVictoryCelebration(dt);
+      if (game.victoryCelebration) updateVictoryCelebration(dt);
       updateLevelProgress(dt);
       updateHud();
       return;
@@ -685,8 +687,7 @@
         return;
       }
 
-      game.player.health = Math.min(100, game.player.health + 12);
-      loadLevel(game.levelIndex + 1);
+      showLevelComplete();
       return;
     }
 
@@ -718,6 +719,37 @@
       ? "FINAL WAVE INCOMING! Claim the arena, warrior."
       : `Level ${game.levelIndex + 1}, wave ${game.waveIndex + 1} incoming.`;
     game.tipTimer = 1.5;
+  }
+
+  function showLevelComplete() {
+    game.started = false;
+    game.awaitingContinue = true;
+    updateHud();
+
+    const levelNumber = game.levelIndex + 1;
+    const nextLevel = LEVEL_CONFIGS[levelNumber];
+    document.querySelector("#overlay-eyebrow").textContent = `LEVEL ${levelNumber} COMPLETE`;
+    document.querySelector("#overlay-title").innerHTML = 'LEVEL <span>COMPLETE</span>';
+    document.querySelector("#overlay-copy").textContent =
+      `You captured ${game.levelCaptures} enemies. Campaign score: ${game.score}. Next: ${nextLevel.name}.`;
+    document.querySelector("#overlay-hint").textContent = "YOUR CAMPAIGN SCORE CARRIES FORWARD";
+    startButton.innerHTML = 'CONTINUE <span aria-hidden="true">→</span>';
+    statusTip.textContent = `Level ${levelNumber} complete. Continue to ${nextLevel.name}.`;
+    overlay.classList.remove("is-victory");
+    overlay.classList.remove("is-hidden");
+  }
+
+  function continueCampaign() {
+    if (!game.awaitingContinue) return;
+    game.player.health = Math.min(100, game.player.health + 12);
+    loadLevel(game.levelIndex + 1);
+    game.started = true;
+    game.over = false;
+    overlay.classList.add("is-hidden");
+    overlay.classList.remove("is-victory");
+    lastTime = performance.now();
+    accumulator = 0;
+    requestAnimationFrame(frame);
   }
 
   function getTrapCycleState() {
@@ -1442,6 +1474,7 @@
   function endGame(reason = "health") {
     game.started = false;
     game.over = true;
+    game.awaitingContinue = false;
     updateHud();
     const timeExpired = reason === "time";
     const victory = reason === "victory";
@@ -1493,6 +1526,10 @@
   }
 
   startButton.addEventListener("click", () => {
+    if (game.awaitingContinue) {
+      continueCampaign();
+      return;
+    }
     document.querySelector("#overlay-eyebrow").textContent = `LEVEL 1: ${LEVEL_CONFIGS[0].name}`;
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
     document.querySelector("#overlay-copy").textContent = LEVEL_CONFIGS[0].tutorial.startCopy;
@@ -1555,6 +1592,7 @@
     levelTimeRemaining: LEVEL_CONFIGS[0].timer,
     levelTimeElapsed: 0,
     levelObjectiveComplete: false,
+    awaitingContinue: false,
     enemiesDefeated: 0,
     levelCaptures: 0,
     objectiveTarget: LEVEL_CONFIGS[0].objective.target,
