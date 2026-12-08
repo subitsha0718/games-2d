@@ -20,6 +20,9 @@
   const healthValue = document.querySelector("#health-value");
   const waveValue = document.querySelector("#wave-value");
   const scoreValue = document.querySelector("#score-value");
+  const objectiveProgress = document.querySelector("#objective-progress");
+  const objectiveProgressFill = document.querySelector("#objective-progress-fill");
+  const objectiveProgressValue = document.querySelector("#objective-progress-value");
   const statusTip = document.querySelector("#status-tip");
   const trapStatus = document.querySelector("#trap-status");
   const trapState = document.querySelector("#trap-state");
@@ -84,6 +87,8 @@
       time: 0,
       wave: 1,
       score: 0,
+      capturesThisWave: 0,
+      waveCaptureGoal: 3,
       player: createPlayer(),
       enemies: [],
       placedTraps: [],
@@ -432,6 +437,10 @@
     trap.captureY = enemy.y;
     game.enemies = game.enemies.filter(candidate => candidate !== enemy);
     game.score += enemy.scoreValue;
+    game.capturesThisWave += 1;
+    scoreValue.classList.remove("is-scored");
+    void scoreValue.offsetWidth;
+    scoreValue.classList.add("is-scored");
     statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
     game.tipTimer = 1.8;
     game.feedbacks.push({
@@ -463,7 +472,9 @@
       if (game.waveDelay >= 1.5) {
         game.wave += 1;
         game.player.health = Math.min(100, game.player.health + 12);
-        game.spawnRemaining = 2 + game.wave;
+        game.waveCaptureGoal = 2 + game.wave;
+        game.capturesThisWave = 0;
+        game.spawnRemaining = game.waveCaptureGoal;
         game.spawnTimer = 0.6;
         game.waveDelay = 0;
         if (game.tipTimer <= 0) statusTip.textContent = "More enemies are entering the arena.";
@@ -1071,6 +1082,12 @@
     healthValue.textContent = String(health);
     waveValue.textContent = String(game.wave).padStart(2, "0");
     scoreValue.textContent = String(game.score).padStart(4, "0");
+    const captures = Math.min(game.capturesThisWave, game.waveCaptureGoal);
+    objectiveProgressFill.style.width = `${captures / game.waveCaptureGoal * 100}%`;
+    objectiveProgressValue.textContent = `${captures}/${game.waveCaptureGoal}`;
+    objectiveProgress.setAttribute("aria-valuemax", String(game.waveCaptureGoal));
+    objectiveProgress.setAttribute("aria-valuenow", String(captures));
+    objectiveProgress.setAttribute("aria-valuetext", `${captures} of ${game.waveCaptureGoal} enemies captured`);
 
     const activeCount = game.placedTraps.length;
     const full = activeCount >= MAX_PLACED_TRAPS;
@@ -1183,6 +1200,8 @@
     time: 0,
     wave: 1,
     score: 0,
+    capturesThisWave: 0,
+    waveCaptureGoal: 3,
     player: createPlayer(),
     enemies: [],
     placedTraps: [],

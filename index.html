@@ -40,6 +40,26 @@
           </div>
         </div>
 
+        <div class="objective-status">
+          <div class="objective-copy">
+            <span class="hud-label">WAVE OBJECTIVE</span>
+            <strong>CAPTURE ENEMIES</strong>
+          </div>
+          <div
+            class="objective-meter"
+            id="objective-progress"
+            role="progressbar"
+            aria-label="Enemies captured this wave"
+            aria-valuemin="0"
+            aria-valuemax="3"
+            aria-valuenow="0"
+            aria-valuetext="0 of 3 enemies captured"
+          >
+            <span id="objective-progress-fill"></span>
+          </div>
+          <span class="objective-count" id="objective-progress-value">0/3</span>
+        </div>
+
         <div class="canvas-wrap">
           <canvas id="game-canvas" width="960" height="540" aria-label="Battle arena. Move with WASD or arrow keys and place a trap with Space.">
             Your browser does not support HTML5 Canvas.
