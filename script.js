@@ -4,22 +4,133 @@
   const WIDTH = 960;
   const HEIGHT = 540;
   const FIXED_STEP = 1 / 60;
-  const MAX_PLACED_TRAPS = 3;
-  const TRAP_COOLDOWN = 4;
-  const LEVEL_TIME_LIMIT = 90;
-  const TRAP_TRIGGER_RADIUS = 72;
-  const TRAP_ARM_TIME = 0.45;
-  const TRAP_LIFETIME = 14;
   const TRAP_ACTIVATION_TIME = 0.55;
   const PLAYER_INVULNERABILITY_TIME = 1;
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
+  const LEVEL_CONFIGS = [
+    {
+      name: "Broken Courtyard",
+      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      enemyWaves: [
+        { enemies: ["raider", "raider"], spawnInterval: 1.05, intermission: 0.8 },
+        { enemies: ["brute"], spawnInterval: 0.8, intermission: 0 }
+      ],
+      spawnLocations: [{ x: 480, y: 58 }, { x: 900, y: 270 }, { x: 480, y: 482 }, { x: 60, y: 270 }],
+      hazards: {
+        cycleDuration: 7,
+        warningStart: 2.1,
+        activeStart: 3,
+        activeDuration: 1.25,
+        damage: 14,
+        damageCooldown: 0.8,
+        traps: [
+          { x: 250, y: 170, radius: 32 },
+          { x: 710, y: 170, radius: 32 },
+          { x: 250, y: 370, radius: 32 },
+          { x: 710, y: 370, radius: 32 },
+          { x: 480, y: 270, radius: 38 }
+        ]
+      },
+      timer: 90,
+      trapResources: { maxActive: 3, cooldown: 4, triggerRadius: 72, armTime: 0.45, lifetime: 14 },
+      enemyStats: { speedMultiplier: 1, healthBonus: 0, damageMultiplier: 1 },
+      completionDelay: 1.5
+    },
+    {
+      name: "Twin-Flame Gallery",
+      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      enemyWaves: [
+        { enemies: ["raider", "raider"], spawnInterval: 0.95, intermission: 0.9 },
+        { enemies: ["raider", "brute"], spawnInterval: 0.8, intermission: 0 }
+      ],
+      spawnLocations: [{ x: 60, y: 270 }, { x: 900, y: 270 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
+      hazards: {
+        cycleDuration: 6.5,
+        warningStart: 1.8,
+        activeStart: 2.7,
+        activeDuration: 1.2,
+        damage: 14,
+        damageCooldown: 0.8,
+        traps: [
+          { x: 250, y: 270, radius: 34 },
+          { x: 710, y: 270, radius: 34 },
+          { x: 480, y: 150, radius: 32 },
+          { x: 480, y: 390, radius: 32 }
+        ]
+      },
+      timer: 105,
+      trapResources: { maxActive: 3, cooldown: 4.2, triggerRadius: 70, armTime: 0.5, lifetime: 13 },
+      enemyStats: { speedMultiplier: 1.06, healthBonus: 0, damageMultiplier: 1 },
+      completionDelay: 1.5
+    },
+    {
+      name: "Riven Stoneway",
+      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      enemyWaves: [
+        { enemies: ["raider", "brute"], spawnInterval: 0.9, intermission: 1 },
+        { enemies: ["raider", "raider", "brute"], spawnInterval: 0.75, intermission: 0 }
+      ],
+      spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }],
+      hazards: {
+        cycleDuration: 6,
+        warningStart: 1.5,
+        activeStart: 2.3,
+        activeDuration: 1.25,
+        damage: 16,
+        damageCooldown: 0.8,
+        traps: [
+          { x: 250, y: 170, radius: 32 },
+          { x: 710, y: 170, radius: 32 },
+          { x: 250, y: 370, radius: 32 },
+          { x: 710, y: 370, radius: 32 },
+          { x: 480, y: 150, radius: 32 },
+          { x: 480, y: 390, radius: 32 }
+        ]
+      },
+      timer: 120,
+      trapResources: { maxActive: 2, cooldown: 4.5, triggerRadius: 68, armTime: 0.55, lifetime: 13 },
+      enemyStats: { speedMultiplier: 1.12, healthBonus: 1, damageMultiplier: 1.08 },
+      completionDelay: 1.5
+    },
+    {
+      name: "Warden's Crucible",
+      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      enemyWaves: [
+        { enemies: ["raider", "raider", "brute"], spawnInterval: 0.85, intermission: 1.1 },
+        { enemies: ["raider", "brute", "brute", "raider"], spawnInterval: 0.7, intermission: 0 }
+      ],
+      spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
+      hazards: {
+        cycleDuration: 5.5,
+        warningStart: 1.2,
+        activeStart: 2,
+        activeDuration: 1.3,
+        damage: 18,
+        damageCooldown: 0.8,
+        traps: [
+          { x: 250, y: 170, radius: 32 },
+          { x: 710, y: 170, radius: 32 },
+          { x: 250, y: 370, radius: 32 },
+          { x: 710, y: 370, radius: 32 },
+          { x: 420, y: 150, radius: 30 },
+          { x: 540, y: 150, radius: 30 },
+          { x: 420, y: 390, radius: 30 },
+          { x: 540, y: 390, radius: 30 }
+        ]
+      },
+      timer: 135,
+      trapResources: { maxActive: 3, cooldown: 3.8, triggerRadius: 76, armTime: 0.45, lifetime: 12 },
+      enemyStats: { speedMultiplier: 1.18, healthBonus: 1, damageMultiplier: 1.16 },
+      completionDelay: 2
+    }
+  ];
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
   const overlay = document.querySelector("#game-overlay");
   const startButton = document.querySelector("#start-button");
   const healthFill = document.querySelector("#health-fill");
   const healthValue = document.querySelector("#health-value");
-  const waveValue = document.querySelector("#wave-value");
+  const levelValue = document.querySelector("#level-value");
   const scoreValue = document.querySelector("#score-value");
   const timeValue = document.querySelector("#time-value");
   const trapsAvailableValue = document.querySelector("#traps-available-value");
@@ -34,16 +145,10 @@
   const trapCount = document.querySelector("#trap-count");
   const soundToggle = document.querySelector("#sound-toggle");
   const soundState = document.querySelector("#sound-state");
+  const objectiveLabel = document.querySelector("#objective-label");
 
   const keys = new Set();
   const touchControls = new Set();
-  const traps = [
-    { x: 250, y: 170, radius: 32 },
-    { x: 710, y: 170, radius: 32 },
-    { x: 250, y: 370, radius: 32 },
-    { x: 710, y: 370, radius: 32 },
-    { x: 480, y: 270, radius: 38 }
-  ];
   const obstacles = [
     { x: 142, y: 112, radius: 23 },
     { x: 818, y: 112, radius: 23 },
@@ -89,30 +194,80 @@
       started: true,
       over: false,
       time: 0,
-      wave: 1,
       score: 0,
-      levelTimeRemaining: LEVEL_TIME_LIMIT,
+      levelIndex: 0,
+      currentLevel: null,
+      levelTimeRemaining: 0,
+      levelTimeElapsed: 0,
       levelObjectiveComplete: false,
       enemiesDefeated: 0,
-      capturesThisWave: 0,
-      waveCaptureGoal: 3,
+      levelCaptures: 0,
+      objectiveTarget: 0,
       player: createPlayer(),
       enemies: [],
       placedTraps: [],
       particles: [],
       feedbacks: [],
-      enemySpawnCount: 0,
-      spawnRemaining: 3,
-      spawnTimer: 0.5,
+      waveIndex: 0,
+      spawnIndex: 0,
+      spawnRemaining: 0,
+      spawnTimer: 0,
       waveDelay: 0,
       tipTimer: 2.5
     };
-    updateHud();
+    loadLevel(0);
     overlay.classList.add("is-hidden");
-    statusTip.textContent = "Place a trap, then retreat and lure enemies across its ring.";
     lastTime = performance.now();
     accumulator = 0;
     requestAnimationFrame(frame);
+  }
+
+  function loadLevel(levelIndex) {
+    const level = LEVEL_CONFIGS[levelIndex];
+    if (!level) throw new RangeError(`No level configuration at index ${levelIndex}`);
+    if (level.objective.type !== "capture-all") {
+      throw new Error(`Unsupported objective type: ${level.objective.type}`);
+    }
+    game.levelIndex = levelIndex;
+    game.currentLevel = level;
+    game.levelTimeRemaining = level.timer;
+    game.levelTimeElapsed = 0;
+    game.levelObjectiveComplete = false;
+    game.levelCaptures = 0;
+    game.objectiveTarget = level.enemyWaves.reduce(
+      (total, wave) => total + wave.enemies.length,
+      0
+    );
+    game.waveIndex = 0;
+    game.waveSpawnIndex = 0;
+    game.spawnIndex = 0;
+    game.spawnRemaining = level.enemyWaves[0].enemies.length;
+    game.spawnTimer = 0.5;
+    game.waveDelay = 0;
+    game.enemies = [];
+    game.placedTraps = [];
+    game.particles = [];
+    game.feedbacks = [];
+    game.tipTimer = 2.5;
+
+    const player = game.player;
+    player.x = WIDTH / 2;
+    player.y = HEIGHT / 2;
+    player.facing = 0;
+    player.invulnerable = 0;
+    player.damageTimer = 0;
+    player.damageDirection = 0;
+    player.trapCooldown = 0;
+    player.placeTrapCooldown = 0;
+    player.walkTime = 0;
+    keys.clear();
+    touchControls.clear();
+
+    objectiveLabel.textContent = level.objective.label;
+    objectiveProgress.setAttribute("aria-label", `Level ${levelIndex + 1} objective progress`);
+    statusTip.textContent = `Level ${levelIndex + 1}: ${level.name}. Capture every enemy.`;
+    updateHud();
+    draw();
   }
 
   function frame(now) {
@@ -130,6 +285,7 @@
 
   function update(dt) {
     game.time += dt;
+    game.levelTimeElapsed += dt;
     if (!game.levelObjectiveComplete) {
       game.levelTimeRemaining = Math.max(0, game.levelTimeRemaining - dt);
       if (game.levelTimeRemaining <= 0) {
@@ -154,7 +310,8 @@
     updatePlacedTraps(dt);
     updateParticles(dt);
     updateFeedbacks(dt);
-    updateWaves(dt);
+    updateLevelProgress(dt);
+    updateHazardTip();
     updateHud();
   }
 
@@ -213,10 +370,11 @@
   function placeTrap() {
     if (!game.started || game.over) return;
     const player = game.player;
-    if (player.placeTrapCooldown > 0 || game.placedTraps.length >= MAX_PLACED_TRAPS) return;
+    const resources = game.currentLevel.trapResources;
+    if (player.placeTrapCooldown > 0 || game.placedTraps.length >= resources.maxActive) return;
 
     const radius = Math.min(
-      TRAP_TRIGGER_RADIUS,
+      resources.triggerRadius,
       player.x - ARENA.left,
       ARENA.right - player.x,
       player.y - ARENA.top,
@@ -227,10 +385,10 @@
       y: player.y,
       radius,
       state: "arming",
-      armTimer: TRAP_ARM_TIME,
-      lifetime: TRAP_LIFETIME
+      armTimer: resources.armTime,
+      lifetime: resources.lifetime
     });
-    player.placeTrapCooldown = TRAP_COOLDOWN;
+    player.placeTrapCooldown = resources.cooldown;
     createParticles(player.x, player.y, "#d7f36a", 9);
     playTone(360, 0.11, "triangle", 0.045);
     statusTip.textContent = getLureHint(player);
@@ -251,7 +409,7 @@
     }
 
     if (!nearest) return "Watch for a pursuer, then retreat across your trap ring.";
-    if (nearestDistance <= TRAP_TRIGGER_RADIUS + nearest.radius) {
+    if (nearestDistance <= game.currentLevel.trapResources.triggerRadius + nearest.radius) {
       return "Pursuer in range! Move clear while the trap arms.";
     }
     const dx = nearest.x - player.x;
@@ -262,29 +420,26 @@
     return `Run ${direction} to draw the pursuer across your trap.`;
   }
 
-  function spawnEnemy() {
-    const type = game.enemySpawnCount % 3 === 2 ? "brute" : "raider";
-    game.enemySpawnCount += 1;
+  function spawnEnemy(type) {
     const isBrute = type === "brute";
     const radius = isBrute ? 17 : 11;
-    const power = Math.floor((game.wave - 1) / 3);
-    const speed = isBrute
-      ? 42 + Math.min(game.wave * 1.5, 15)
-      : 88 + Math.min(game.wave * 2, 20);
+    const stats = game.currentLevel.enemyStats;
+    const speed = (isBrute ? 42 : 88) * stats.speedMultiplier;
     const windupDuration = isBrute ? 1.15 : 0.82;
     const attackRange = radius + game.player.radius + 8;
-    const margin = 30;
-    let x = WIDTH / 2;
-    let y = HEIGHT / 2;
-    for (let attempt = 0; attempt < 20; attempt += 1) {
-      const side = Math.floor(Math.random() * 4);
-      x = side < 2
-        ? randomBetween(ARENA.left + margin, ARENA.right - margin)
-        : (side === 2 ? ARENA.left + margin : ARENA.right - margin);
-      y = side >= 2
-        ? randomBetween(ARENA.top + margin, ARENA.bottom - margin)
-        : (side === 0 ? ARENA.top + margin : ARENA.bottom - margin);
-      if (canOccupy(x, y, radius)) break;
+    const spawnLocations = game.currentLevel.spawnLocations;
+    const location = spawnLocations[game.spawnIndex % spawnLocations.length];
+    game.spawnIndex += 1;
+    let x = location.x;
+    let y = location.y;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      const candidateX = clamp(location.x + randomBetween(-18, 18), ARENA.left + radius, ARENA.right - radius);
+      const candidateY = clamp(location.y + randomBetween(-18, 18), ARENA.top + radius, ARENA.bottom - radius);
+      if (canOccupy(candidateX, candidateY, radius)) {
+        x = candidateX;
+        y = candidateY;
+        break;
+      }
     }
 
     game.enemies.push({
@@ -293,10 +448,10 @@
       y,
       radius,
       speed,
-      damage: isBrute ? 12 : 6,
+      damage: Math.round((isBrute ? 12 : 6) * stats.damageMultiplier),
       scoreValue: isBrute ? 150 : 100,
-      health: (isBrute ? 3 : 1) + power,
-      maxHealth: (isBrute ? 3 : 1) + power,
+      health: (isBrute ? 3 : 1) + stats.healthBonus,
+      maxHealth: (isBrute ? 3 : 1) + stats.healthBonus,
       attackRange,
       windupDuration,
       state: "approach",
@@ -398,14 +553,13 @@
   }
 
   function updateTraps() {
-    const cycle = game.time % 7;
-    const isActive = cycle >= 3 && cycle < 4.25;
-    if (!isActive || game.player.trapCooldown > 0) return;
-    for (const trap of traps) {
+    const hazards = game.currentLevel.hazards;
+    if (!getTrapCycleState().active || game.player.trapCooldown > 0) return;
+    for (const trap of hazards.traps) {
       const distance = Math.hypot(game.player.x - trap.x, game.player.y - trap.y);
       if (distance >= trap.radius + game.player.radius - 3) continue;
-      game.player.trapCooldown = 0.8;
-      damagePlayer(14, trap.x, trap.y, "#ff765e", 10);
+      game.player.trapCooldown = hazards.damageCooldown;
+      damagePlayer(hazards.damage, trap.x, trap.y, "#ff765e", 10);
       break;
     }
   }
@@ -452,10 +606,10 @@
     game.enemies = game.enemies.filter(candidate => candidate !== enemy);
     game.score += enemy.scoreValue;
     game.enemiesDefeated += 1;
-    game.capturesThisWave += 1;
-    if (game.capturesThisWave >= game.waveCaptureGoal) {
+    game.levelCaptures += 1;
+    if (game.levelCaptures >= game.objectiveTarget) {
       game.levelObjectiveComplete = true;
-      statusTip.textContent = `LEVEL ${String(game.wave).padStart(2, "0")} OBJECTIVE COMPLETE!`;
+      statusTip.textContent = `LEVEL ${game.levelIndex + 1} OBJECTIVE COMPLETE!`;
       game.tipTimer = 1.5;
     } else {
       statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
@@ -476,40 +630,63 @@
     playTone(540, 0.16, "triangle", 0.065);
   }
 
-  function updateWaves(dt) {
+  function updateLevelProgress(dt) {
+    const level = game.currentLevel;
+    if (game.levelObjectiveComplete) {
+      game.waveDelay += dt;
+      if (game.waveDelay < level.completionDelay) return;
+      if (game.levelIndex === LEVEL_CONFIGS.length - 1) {
+        endGame("victory");
+        return;
+      }
+
+      game.player.health = Math.min(100, game.player.health + 12);
+      loadLevel(game.levelIndex + 1);
+      return;
+    }
+
+    const wave = level.enemyWaves[game.waveIndex];
     if (game.spawnRemaining > 0) {
       game.spawnTimer -= dt;
       if (game.spawnTimer <= 0) {
-        spawnEnemy();
+        spawnEnemy(wave.enemies[game.waveSpawnIndex]);
+        game.waveSpawnIndex += 1;
         game.spawnRemaining -= 1;
-        game.spawnTimer = Math.max(0.55, 1.25 - game.wave * 0.035);
+        game.spawnTimer = wave.spawnInterval;
       }
       return;
     }
 
-    if (game.enemies.length === 0) {
-      game.waveDelay += dt;
-      if (game.tipTimer <= 0) statusTip.textContent = "Wave cleared! Catch your breath.";
-      if (game.waveDelay >= 1.5) {
-        game.wave += 1;
-        game.player.health = Math.min(100, game.player.health + 12);
-        game.levelTimeRemaining = LEVEL_TIME_LIMIT;
-        game.levelObjectiveComplete = false;
-        game.waveCaptureGoal = 2 + game.wave;
-        game.capturesThisWave = 0;
-        game.spawnRemaining = game.waveCaptureGoal;
-        game.spawnTimer = 0.6;
-        game.waveDelay = 0;
-        if (game.tipTimer <= 0) statusTip.textContent = "More enemies are entering the arena.";
-      }
-    } else {
-      game.waveDelay = 0;
-      if (game.tipTimer <= 0) {
-        statusTip.textContent = game.time % 7 > 2.2 && game.time % 7 < 4.5
-          ? "The floor traps are waking up!"
-          : "Lead the chase across your trap radius.";
-      }
-    }
+    if (game.enemies.length > 0) return;
+    if (game.waveIndex >= level.enemyWaves.length - 1) return;
+
+    game.waveDelay += dt;
+    if (game.waveDelay < wave.intermission) return;
+    game.waveIndex += 1;
+    const nextWave = level.enemyWaves[game.waveIndex];
+    game.waveSpawnIndex = 0;
+    game.spawnRemaining = nextWave.enemies.length;
+    game.spawnTimer = nextWave.spawnInterval;
+    game.waveDelay = 0;
+    statusTip.textContent = `Level ${game.levelIndex + 1}, wave ${game.waveIndex + 1} incoming.`;
+    game.tipTimer = 1.5;
+  }
+
+  function getTrapCycleState() {
+    const hazards = game.currentLevel.hazards;
+    const cycle = game.levelTimeElapsed % hazards.cycleDuration;
+    return {
+      active: cycle >= hazards.activeStart && cycle < hazards.activeStart + hazards.activeDuration,
+      warning: cycle >= hazards.warningStart && cycle < hazards.activeStart
+    };
+  }
+
+  function updateHazardTip() {
+    if (game.tipTimer > 0 || game.levelObjectiveComplete) return;
+    const hazardState = getTrapCycleState();
+    statusTip.textContent = hazardState.warning || hazardState.active
+      ? "The arena hazards are waking up!"
+      : "Lead the chase across your trap radius.";
   }
 
   function updateParticles(dt) {
@@ -678,17 +855,16 @@
   }
 
   function drawTraps() {
-    const cycle = game.time % 7;
-    const active = cycle >= 3 && cycle < 4.25;
-    const warning = cycle >= 2.1 && cycle < 3;
-    for (const trap of traps) {
+    const hazards = game.currentLevel.hazards;
+    const { active, warning } = getTrapCycleState();
+    for (const trap of hazards.traps) {
       ctx.save();
       ctx.translate(trap.x, trap.y);
       if (active) {
         ctx.fillStyle = "rgba(255, 91, 73, .23)";
         ctx.strokeStyle = "#ff735e";
       } else if (warning) {
-        ctx.fillStyle = `rgba(255, 174, 87, ${0.08 + Math.sin(game.time * 17) * 0.04})`;
+        ctx.fillStyle = `rgba(255, 174, 87, ${0.08 + Math.sin(game.levelTimeElapsed * 17) * 0.04})`;
         ctx.strokeStyle = "#d99b58";
       } else {
         ctx.fillStyle = "rgba(7, 11, 16, .23)";
@@ -771,7 +947,7 @@
       ctx.stroke();
 
       if (arming) {
-        const progress = 1 - trap.armTimer / TRAP_ARM_TIME;
+        const progress = 1 - trap.armTimer / game.currentLevel.trapResources.armTime;
         ctx.strokeStyle = "#fff0bc";
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1103,7 +1279,7 @@
     healthFill.style.width = `${health}%`;
     healthFill.style.background = health <= 30 ? "#ff765e" : health <= 60 ? "#f2bc62" : "#d7f36a";
     healthValue.textContent = String(health);
-    waveValue.textContent = String(game.wave).padStart(2, "0");
+    levelValue.textContent = `${String(game.levelIndex + 1).padStart(2, "0")}/${String(LEVEL_CONFIGS.length).padStart(2, "0")}`;
     scoreValue.textContent = String(game.score).padStart(4, "0");
     const remainingSeconds = Math.ceil(game.levelTimeRemaining);
     const minutes = Math.floor(remainingSeconds / 60);
@@ -1112,31 +1288,32 @@
     timeValue.parentElement.classList.toggle("is-urgent", remainingSeconds <= 15);
     timeValue.setAttribute("aria-label", `${minutes} minutes ${String(seconds).padStart(2, "0")} seconds remaining`);
     const activeCount = game.placedTraps.length;
+    const trapResources = game.currentLevel.trapResources;
     const trapsAvailable = game.player.placeTrapCooldown > 0
       ? 0
-      : Math.max(0, MAX_PLACED_TRAPS - activeCount);
-    trapsAvailableValue.textContent = `${trapsAvailable}/${MAX_PLACED_TRAPS}`;
+      : Math.max(0, trapResources.maxActive - activeCount);
+    trapsAvailableValue.textContent = `${trapsAvailable}/${trapResources.maxActive}`;
     trapsAvailableValue.parentElement.setAttribute(
       "aria-label",
       `${trapsAvailable} trap slots ready; ${activeCount} active`
     );
     enemiesDefeatedValue.textContent = String(game.enemiesDefeated);
-    const captures = Math.min(game.capturesThisWave, game.waveCaptureGoal);
-    objectiveProgressFill.style.width = `${captures / game.waveCaptureGoal * 100}%`;
-    objectiveProgressValue.textContent = `${captures}/${game.waveCaptureGoal}`;
-    objectiveProgress.setAttribute("aria-valuemax", String(game.waveCaptureGoal));
+    const captures = Math.min(game.levelCaptures, game.objectiveTarget);
+    objectiveProgressFill.style.width = `${captures / game.objectiveTarget * 100}%`;
+    objectiveProgressValue.textContent = `${captures}/${game.objectiveTarget}`;
+    objectiveProgress.setAttribute("aria-valuemax", String(game.objectiveTarget));
     objectiveProgress.setAttribute("aria-valuenow", String(captures));
-    objectiveProgress.setAttribute("aria-valuetext", `${captures} of ${game.waveCaptureGoal} enemies captured`);
+    objectiveProgress.setAttribute("aria-valuetext", `${captures} of ${game.objectiveTarget} enemies captured`);
 
-    const full = activeCount >= MAX_PLACED_TRAPS;
+    const full = activeCount >= trapResources.maxActive;
     const cooldown = game.player.placeTrapCooldown;
     const ready = cooldown <= 0 && !full;
     trapState.textContent = full ? "FULL" : cooldown > 0 ? `${Math.ceil(cooldown)}s` : "READY";
-    trapCount.textContent = `${activeCount}/${MAX_PLACED_TRAPS}`;
-    trapCooldownFill.style.width = `${clamp(1 - cooldown / TRAP_COOLDOWN, 0, 1) * 100}%`;
+    trapCount.textContent = `${activeCount}/${trapResources.maxActive}`;
+    trapCooldownFill.style.width = `${clamp(1 - cooldown / trapResources.cooldown, 0, 1) * 100}%`;
     trapStatus.classList.toggle("is-ready", ready);
     trapStatus.classList.toggle("is-full", full);
-    trapStatus.setAttribute("aria-label", `Trap ${trapState.textContent}; ${activeCount} of ${MAX_PLACED_TRAPS} active`);
+    trapStatus.setAttribute("aria-label", `Trap ${trapState.textContent}; ${activeCount} of ${trapResources.maxActive} active`);
   }
 
   function endGame(reason = "health") {
@@ -1144,11 +1321,20 @@
     game.over = true;
     updateHud();
     const timeExpired = reason === "time";
-    document.querySelector("#overlay-eyebrow").textContent = timeExpired ? "TIME EXPIRED" : "THE ARENA CLAIMS ANOTHER";
-    document.querySelector("#overlay-title").innerHTML = timeExpired ? 'TIME <span>EXPIRED</span>' : 'GAME <span>OVER</span>';
-    document.querySelector("#overlay-copy").textContent = timeExpired
-      ? `Level ${game.wave} ended with ${game.capturesThisWave} of ${game.waveCaptureGoal} enemies captured. Score: ${game.score}.`
-      : `You reached level ${game.wave} with ${game.score} points. Ready for another round?`;
+    const victory = reason === "victory";
+    document.querySelector("#overlay-eyebrow").textContent = victory
+      ? "ALL FOUR LEVELS COMPLETE"
+      : timeExpired ? "TIME EXPIRED" : "THE ARENA CLAIMS ANOTHER";
+    document.querySelector("#overlay-title").innerHTML = victory
+      ? 'TRAP <span>MASTER</span>'
+      : timeExpired ? 'TIME <span>EXPIRED</span>' : 'GAME <span>OVER</span>';
+    document.querySelector("#overlay-copy").textContent = victory
+      ? `You cleared all four levels with ${game.score} points and captured ${game.enemiesDefeated} enemies.`
+      : timeExpired
+        ? `Level ${game.levelIndex + 1} ended with ${game.levelCaptures} of ${game.objectiveTarget} enemies captured. Score: ${game.score}.`
+        : `You reached level ${game.levelIndex + 1} with ${game.score} points. Ready for another round?`;
+    if (victory) statusTip.textContent = "All four levels cleared. You are the Trap Master!";
+    if (timeExpired) statusTip.textContent = "Time expired before the level objective was complete.";
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'FIGHT AGAIN <span aria-hidden="true">→</span>';
     overlay.classList.remove("is-hidden");
@@ -1185,7 +1371,7 @@
   startButton.addEventListener("click", () => {
     document.querySelector("#overlay-eyebrow").textContent = "THE ARENA AWAITS";
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
-    document.querySelector("#overlay-copy").textContent = "Place traps in a pursuer's path, then retreat. Enemies chase you—not the trap.";
+    document.querySelector("#overlay-copy").textContent = "Capture every enemy in four levels. Enemies chase you, so use their pursuit to lure them into traps.";
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'ENTER THE ARENA <span aria-hidden="true">→</span>';
     resetGame();
@@ -1239,18 +1425,27 @@
     started: false,
     over: false,
     time: 0,
-    wave: 1,
     score: 0,
-    levelTimeRemaining: LEVEL_TIME_LIMIT,
+    levelIndex: 0,
+    currentLevel: LEVEL_CONFIGS[0],
+    levelTimeRemaining: LEVEL_CONFIGS[0].timer,
+    levelTimeElapsed: 0,
     levelObjectiveComplete: false,
     enemiesDefeated: 0,
-    capturesThisWave: 0,
-    waveCaptureGoal: 3,
+    levelCaptures: 0,
+    objectiveTarget: 3,
     player: createPlayer(),
     enemies: [],
     placedTraps: [],
     particles: [],
-    feedbacks: []
+    feedbacks: [],
+    waveIndex: 0,
+    waveSpawnIndex: 0,
+    spawnIndex: 0,
+    spawnRemaining: 2,
+    spawnTimer: 0.5,
+    waveDelay: 0,
+    tipTimer: 0
   };
   resizeCanvas();
 })();
