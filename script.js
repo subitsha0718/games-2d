@@ -9,6 +9,7 @@
   const TRAP_TRIGGER_RADIUS = 58;
   const TRAP_ARM_TIME = 0.45;
   const TRAP_LIFETIME = 14;
+  const TRAP_ACTIVATION_TIME = 0.55;
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
   const canvas = document.querySelector("#game-canvas");
   const ctx = canvas.getContext("2d");
@@ -86,6 +87,7 @@
       enemies: [],
       placedTraps: [],
       particles: [],
+      feedbacks: [],
       enemySpawnCount: 0,
       spawnRemaining: 3,
       spawnTimer: 0.5,
@@ -125,6 +127,7 @@
     updateEnemies(dt);
     updatePlacedTraps(dt);
     updateParticles(dt);
+    updateFeedbacks(dt);
     updateWaves(dt);
     updateHud();
   }
@@ -178,6 +181,7 @@
       x: player.x,
       y: player.y,
       radius,
+      state: "arming",
       armTimer: TRAP_ARM_TIME,
       lifetime: TRAP_LIFETIME
     });
@@ -316,35 +320,56 @@
   function updatePlacedTraps(dt) {
     const remaining = [];
     for (const trap of game.placedTraps) {
-      trap.armTimer = Math.max(0, trap.armTimer - dt);
+      if (trap.state === "triggered") {
+        trap.activationTimer -= dt;
+        if (trap.activationTimer > 0) remaining.push(trap);
+        continue;
+      }
+
       trap.lifetime -= dt;
       if (trap.lifetime <= 0) continue;
-      if (trap.armTimer > 0) {
+      if (trap.state === "arming") {
+        trap.armTimer = Math.max(0, trap.armTimer - dt);
+        if (trap.armTimer === 0) trap.state = "armed";
+      }
+      if (trap.state !== "armed") {
         remaining.push(trap);
         continue;
       }
 
-      const caught = game.enemies.filter(enemy =>
+      const target = game.enemies.find(enemy =>
         Math.hypot(enemy.x - trap.x, enemy.y - trap.y) <= trap.radius + enemy.radius
       );
-      if (caught.length === 0) {
+      if (!target) {
         remaining.push(trap);
         continue;
       }
 
-      for (const enemy of caught) {
-        enemy.health -= 3;
-        createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : "#ffd77a", 9);
-        if (enemy.health <= 0) {
-          game.score += enemy.scoreValue;
-          createParticles(enemy.x, enemy.y, "#ff765e", 13);
-        }
-      }
-      game.enemies = game.enemies.filter(enemy => enemy.health > 0);
-      createParticles(trap.x, trap.y, "#d7f36a", 16);
-      playTone(150, 0.18, "triangle", 0.06);
+      captureEnemy(target, trap);
+      remaining.push(trap);
     }
     game.placedTraps = remaining;
+  }
+
+  function captureEnemy(enemy, trap) {
+    if (enemy.captured || trap.state !== "armed") return;
+    enemy.captured = true;
+    trap.state = "triggered";
+    trap.activationTimer = TRAP_ACTIVATION_TIME;
+    trap.captureX = enemy.x;
+    trap.captureY = enemy.y;
+    game.enemies = game.enemies.filter(candidate => candidate !== enemy);
+    game.score += enemy.scoreValue;
+    game.feedbacks.push({
+      x: enemy.x,
+      y: enemy.y - 20,
+      text: `CAPTURE +${enemy.scoreValue}`,
+      life: 1.1,
+      maxLife: 1.1
+    });
+    createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : "#ffd77a", 12);
+    createParticles(trap.x, trap.y, "#d7f36a", 20);
+    playTone(540, 0.16, "triangle", 0.065);
   }
 
   function updateWaves(dt) {
@@ -390,6 +415,14 @@
     game.particles = game.particles.filter(particle => particle.life > 0);
   }
 
+  function updateFeedbacks(dt) {
+    for (const feedback of game.feedbacks) {
+      feedback.y -= 24 * dt;
+      feedback.life -= dt;
+    }
+    game.feedbacks = game.feedbacks.filter(feedback => feedback.life > 0);
+  }
+
   function createParticles(x, y, color, count) {
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
@@ -417,6 +450,7 @@
     for (const enemy of game.enemies) drawEnemy(enemy);
     drawPlayer();
     drawParticles();
+    drawFeedbacks();
   }
 
   function drawArena() {
@@ -573,30 +607,50 @@
 
   function drawPlacedTraps() {
     for (const trap of game.placedTraps) {
-      const arming = trap.armTimer > 0;
+      const arming = trap.state === "arming";
+      const triggered = trap.state === "triggered";
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(ARENA.left, ARENA.top, ARENA.right - ARENA.left, ARENA.bottom - ARENA.top);
+      ctx.clip();
       ctx.translate(trap.x, trap.y);
-      ctx.fillStyle = arming ? "rgba(255, 190, 94, .08)" : "rgba(215, 243, 106, .07)";
-      ctx.beginPath();
-      ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
-      ctx.fill();
+      if (triggered) {
+        const progress = 1 - trap.activationTimer / TRAP_ACTIVATION_TIME;
+        const pulseRadius = 12 + progress * (trap.radius + 22);
+        ctx.globalAlpha = 1 - progress;
+        ctx.strokeStyle = "#e7ff8b";
+        ctx.lineWidth = 4 - progress * 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, pulseRadius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(215, 243, 106, .3)";
+        ctx.beginPath();
+        ctx.arc(trap.captureX - trap.x, trap.captureY - trap.y, 13 + progress * 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = arming ? "rgba(255, 190, 94, .08)" : "rgba(215, 243, 106, .07)";
+        ctx.beginPath();
+        ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = arming ? "rgba(255, 190, 94, .82)" : "rgba(215, 243, 106, .82)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+        ctx.strokeStyle = arming ? "rgba(255, 190, 94, .82)" : "rgba(215, 243, 106, .82)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       ctx.fillStyle = "#1c2b2b";
-      ctx.strokeStyle = arming ? "#ffc16b" : "#d7f36a";
+      ctx.strokeStyle = triggered ? "#f5ffd2" : arming ? "#ffc16b" : "#d7f36a";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, 13, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.rotate(game.time * 0.8);
+      ctx.rotate(game.time * (triggered ? 9 : 0.8));
       ctx.strokeStyle = "#d7f36a";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -919,6 +973,21 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawFeedbacks() {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = 'bold 11px "DM Mono", monospace';
+    for (const feedback of game.feedbacks) {
+      ctx.globalAlpha = Math.min(1, feedback.life / 0.25);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(14, 20, 25, .9)";
+      ctx.fillStyle = "#e8ff9b";
+      ctx.strokeText(feedback.text, feedback.x, feedback.y);
+      ctx.fillText(feedback.text, feedback.x, feedback.y);
+    }
+    ctx.restore();
+  }
+
   function updateHud() {
     const health = game.player.health;
     healthFill.style.width = `${health}%`;
@@ -1040,7 +1109,8 @@
     player: createPlayer(),
     enemies: [],
     placedTraps: [],
-    particles: []
+    particles: [],
+    feedbacks: []
   };
   resizeCanvas();
 })();
