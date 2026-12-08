@@ -161,6 +161,41 @@
     { x: 142, y: 428, radius: 23 },
     { x: 818, y: 428, radius: 23 }
   ];
+  const SOUND_EFFECTS = {
+    trapPlaced: [
+      [320, 0.09, "triangle", 0.035, 0],
+      [470, 0.1, "sine", 0.025, 0.045]
+    ],
+    trapActivated: [
+      [185, 0.1, "square", 0.035, 0],
+      [115, 0.14, "sawtooth", 0.025, 0.04]
+    ],
+    enemyDefeated: [
+      [620, 0.1, "triangle", 0.04, 0.02],
+      [830, 0.17, "sine", 0.04, 0.09]
+    ],
+    playerDamaged: [
+      [105, 0.12, "sawtooth", 0.045, 0],
+      [72, 0.16, "triangle", 0.03, 0.04]
+    ],
+    levelComplete: [
+      [523, 0.13, "triangle", 0.04, 0],
+      [659, 0.13, "triangle", 0.04, 0.12],
+      [784, 0.26, "sine", 0.045, 0.24]
+    ],
+    victory: [
+      [523, 0.16, "triangle", 0.04, 0],
+      [659, 0.16, "triangle", 0.04, 0.13],
+      [784, 0.18, "triangle", 0.045, 0.26],
+      [1047, 0.38, "sine", 0.05, 0.4]
+    ],
+    gameOver: [
+      [220, 0.15, "square", 0.035, 0],
+      [165, 0.23, "sawtooth", 0.03, 0.12]
+    ]
+  };
+  const prefersReducedMotion = typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let pixelRatio = 1;
   let lastTime = 0;
@@ -217,6 +252,7 @@
       placedTraps: [],
       particles: [],
       feedbacks: [],
+      screenEffect: null,
       victoryCelebration: false,
       victoryBurstTimer: 0,
       victoryBurstCount: 0,
@@ -231,6 +267,7 @@
     overlay.classList.add("is-hidden");
     overlay.classList.remove("is-victory");
     overlay.classList.remove("is-paused");
+    overlay.classList.remove("is-complete");
     restartButton.hidden = true;
     lastTime = performance.now();
     accumulator = 0;
@@ -254,6 +291,7 @@
     game.levelObjectiveComplete = false;
     game.awaitingContinue = false;
     game.paused = false;
+    game.screenEffect = null;
     game.victoryCelebration = false;
     game.victoryBurstTimer = 0;
     game.victoryBurstCount = 0;
@@ -323,6 +361,7 @@
     player.trapCooldown = Math.max(0, player.trapCooldown - dt);
     player.placeTrapCooldown = Math.max(0, player.placeTrapCooldown - dt);
     game.tipTimer = Math.max(0, game.tipTimer - dt);
+    updateScreenEffect(dt);
 
     if (game.levelObjectiveComplete) {
       updatePlacedTraps(dt);
@@ -396,7 +435,8 @@
     player.damageTimer = 0.32;
     player.damageDirection = Math.atan2(player.y - sourceY, player.x - sourceX);
     createParticles(player.x, player.y, particleColor, particleCount);
-    playTone(75, 0.13, "sawtooth", 0.055);
+    triggerScreenEffect("255, 102, 87", 0.13, 3.2, 0.22);
+    playSoundEffect("playerDamaged");
     if (player.health <= 0) endGame();
     return true;
   }
@@ -424,7 +464,8 @@
     });
     player.placeTrapCooldown = resources.cooldown;
     createParticles(player.x, player.y, "#d7f36a", 9);
-    playTone(360, 0.11, "triangle", 0.045);
+    triggerScreenEffect("215, 243, 106", 0.045, 0.7, 0.12);
+    playSoundEffect("trapPlaced");
     statusTip.textContent = getLureHint(player);
     game.tipTimer = 4;
     updateHud();
@@ -674,6 +715,8 @@
         statusTip.textContent = `LEVEL ${game.levelIndex + 1} OBJECTIVE COMPLETE!`;
       }
       game.tipTimer = 1.5;
+      createParticles(game.player.x, game.player.y, "#e8ff9b", 18);
+      triggerScreenEffect("215, 243, 106", 0.11, 2.2, 0.3);
     } else {
       statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
       game.tipTimer = 1.8;
@@ -688,9 +731,11 @@
       life: 1.1,
       maxLife: 1.1
     });
-    createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : enemy.type === "skirmisher" ? "#75e3cc" : "#ffd77a", 12);
-    createParticles(trap.x, trap.y, "#d7f36a", 20);
-    playTone(540, 0.16, "triangle", 0.065);
+    createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : enemy.type === "skirmisher" ? "#75e3cc" : "#ffd77a", 18);
+    createParticles(trap.x, trap.y, "#d7f36a", 26);
+    triggerScreenEffect("215, 243, 106", 0.085, 1.8, 0.2);
+    playSoundEffect("trapActivated");
+    playSoundEffect("enemyDefeated");
   }
 
   function updateLevelProgress(dt) {
@@ -740,6 +785,7 @@
   function showLevelComplete() {
     game.started = false;
     game.awaitingContinue = true;
+    game.screenEffect = null;
     updateHud();
 
     const levelNumber = game.levelIndex + 1;
@@ -752,10 +798,14 @@
     startButton.innerHTML = 'CONTINUE <span aria-hidden="true">→</span>';
     restartButton.textContent = "RESTART CAMPAIGN";
     restartButton.hidden = false;
+    playSoundEffect("levelComplete");
+    triggerScreenEffect("215, 243, 106", 0.1, 1.4, 0.24);
     statusTip.textContent = `Level ${levelNumber} complete. Continue to ${nextLevel.name}.`;
     overlay.classList.remove("is-victory");
     overlay.classList.remove("is-paused");
+    overlay.classList.remove("is-complete");
     overlay.classList.remove("is-hidden");
+    overlay.classList.add("is-complete");
   }
 
   function continueCampaign() {
@@ -771,6 +821,7 @@
     overlay.classList.add("is-hidden");
     overlay.classList.remove("is-victory");
     overlay.classList.remove("is-paused");
+    overlay.classList.remove("is-complete");
     lastTime = performance.now();
     accumulator = 0;
     requestAnimationFrame(frame);
@@ -828,6 +879,16 @@
     game.feedbacks = game.feedbacks.filter(feedback => feedback.life > 0);
   }
 
+  function updateScreenEffect(dt) {
+    if (!game.screenEffect) return;
+    game.screenEffect.remaining -= dt;
+    if (game.screenEffect.remaining <= 0) game.screenEffect = null;
+  }
+
+  function triggerScreenEffect(rgb, flashAlpha, shake, duration) {
+    game.screenEffect = { rgb, flashAlpha, shake, duration, remaining: duration };
+  }
+
   function createParticles(x, y, color, count) {
     for (let i = 0; i < count; i += 1) {
       const angle = Math.random() * Math.PI * 2;
@@ -870,6 +931,11 @@
   function draw() {
     if (!ctx || !game) return;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
+    const effect = game.screenEffect;
+    const effectProgress = effect ? effect.remaining / effect.duration : 0;
+    const shake = effect && !prefersReducedMotion ? effect.shake * effectProgress : 0;
+    ctx.save();
+    ctx.translate((Math.random() * 2 - 1) * shake, (Math.random() * 2 - 1) * shake);
     drawArena();
     drawTraps();
     drawPlacedTraps();
@@ -878,6 +944,12 @@
     drawPlayer();
     drawParticles();
     drawFeedbacks();
+    ctx.restore();
+    if (effect && effectProgress > 0) {
+      const reducedMotionScale = prefersReducedMotion ? 0.5 : 1;
+      ctx.fillStyle = `rgba(${effect.rgb}, ${effect.flashAlpha * effectProgress * reducedMotionScale})`;
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
   }
 
   function drawArena() {
@@ -1428,14 +1500,23 @@
   }
 
   function drawParticles() {
+    ctx.save();
+    ctx.lineCap = "round";
     for (const particle of game.particles) {
       ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
       ctx.fillStyle = particle.color;
       ctx.beginPath();
       ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = particle.color;
+      ctx.lineWidth = Math.max(1, particle.size * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(particle.x, particle.y);
+      ctx.lineTo(particle.x - particle.vx * 0.035, particle.y - particle.vy * 0.035);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   function drawFeedbacks() {
@@ -1500,11 +1581,13 @@
     game.started = false;
     game.over = true;
     game.paused = false;
+    game.screenEffect = null;
     game.victory = reason === "victory";
     game.awaitingContinue = false;
     updateHud();
     const timeExpired = reason === "time";
     const victory = reason === "victory";
+    playSoundEffect(victory ? "victory" : "gameOver");
     document.querySelector("#overlay-eyebrow").textContent = victory
       ? "ALL FOUR LEVELS COMPLETE"
       : timeExpired ? "TIME EXPIRED" : "THE ARENA CLAIMS ANOTHER";
@@ -1526,23 +1609,34 @@
     restartButton.hidden = victory;
     overlay.classList.toggle("is-victory", victory);
     overlay.classList.remove("is-paused");
+    overlay.classList.remove("is-complete");
     overlay.classList.remove("is-hidden");
   }
 
-  function playTone(frequency, duration, type, volume) {
+  function playTone(frequency, duration, type, volume, delay = 0) {
     if (!soundEnabled) return;
     if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === "suspended") audioContext.resume();
+    const startTime = audioContext.currentTime + delay;
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
-    gain.gain.setValueAtTime(volume, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    oscillator.frequency.setValueAtTime(frequency, startTime);
+    gain.gain.setValueAtTime(volume, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + duration);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration);
+  }
+
+  function playSoundEffect(name) {
+    if (!soundEnabled) return;
+    const notes = SOUND_EFFECTS[name];
+    if (!notes) throw new RangeError(`Unknown sound effect: ${name}`);
+    for (const [frequency, duration, type, volume, delay] of notes) {
+      playTone(frequency, duration, type, volume, delay);
+    }
   }
 
   function angleDifference(a, b) {
@@ -1570,6 +1664,7 @@
     if (!game.started || game.paused || game.levelObjectiveComplete) return;
     game.started = false;
     game.paused = true;
+    game.screenEffect = null;
     keys.clear();
     touchControls.clear();
     updateHud();
@@ -1643,7 +1738,7 @@
     soundEnabled = !soundEnabled;
     soundState.textContent = soundEnabled ? "ON" : "OFF";
     soundToggle.setAttribute("aria-pressed", String(soundEnabled));
-    if (soundEnabled) playTone(440, 0.08, "sine", 0.035);
+    if (soundEnabled) playSoundEffect("trapPlaced");
   });
 
   window.addEventListener("keydown", event => {
@@ -1711,6 +1806,7 @@
     placedTraps: [],
     particles: [],
     feedbacks: [],
+    screenEffect: null,
     victoryCelebration: false,
     victoryBurstTimer: 0,
     victoryBurstCount: 0,

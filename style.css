@@ -172,6 +172,9 @@ button { font: inherit; }
 }
 
 .game-overlay.is-paused { background: rgba(15, 19, 29, .76); }
+.game-overlay.is-complete { background: rgba(19, 26, 28, .68); }
+.game-overlay.is-complete .overlay-content { animation: victory-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+.game-overlay.is-complete .overlay-content h1 span { text-shadow: 0 0 22px rgba(215, 243, 106, .35); }
 .game-overlay.is-victory .overlay-content { animation: victory-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
 .game-overlay.is-victory .overlay-content h1 span { text-shadow: 0 0 28px rgba(215, 243, 106, .48); }
 
@@ -289,7 +292,8 @@ button { font: inherit; }
   .score-block strong.is-scored { animation: none; }
   .time-block.is-urgent strong { animation: none; }
   .objective-meter > span { transition: none; }
-  .game-overlay.is-victory, .game-overlay.is-victory .overlay-content { animation: none; }
+  .game-overlay.is-victory, .game-overlay.is-victory .overlay-content,
+  .game-overlay.is-complete .overlay-content { animation: none; }
 }
 
 @media (max-width: 390px) {
