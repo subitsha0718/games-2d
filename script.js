@@ -9,42 +9,41 @@
   const ARENA = { left: 36, top: 34, right: 924, bottom: 506 };
   const LEVEL_CONFIGS = [
     {
-      name: "Broken Courtyard",
-      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      name: "TRAP TRAINING",
+      objective: { type: "capture-all", target: 2, label: "CAPTURE BOTH RAIDERS" },
+      tutorial: {
+        startCopy: "TRAP TRAINING: Move with WASD or the arrow keys. Press SPACE to place a trap, then retreat to lure both Raiders into its ring.",
+        statusTip: "MOVE: WASD/ARROWS. PLACE: SPACE. LURE: retreat and lead both Raiders through your trap."
+      },
       enemyWaves: [
-        { enemies: ["raider", "raider"], spawnInterval: 1.05, intermission: 0.8 },
-        { enemies: ["brute"], spawnInterval: 0.8, intermission: 0 }
+        { enemies: ["raider", "raider"], spawnInterval: 1.25, intermission: 0 }
       ],
       spawnLocations: [{ x: 480, y: 58 }, { x: 900, y: 270 }, { x: 480, y: 482 }, { x: 60, y: 270 }],
       hazards: {
+        enabled: false,
         cycleDuration: 7,
         warningStart: 2.1,
         activeStart: 3,
         activeDuration: 1.25,
         damage: 14,
         damageCooldown: 0.8,
-        traps: [
-          { x: 250, y: 170, radius: 32 },
-          { x: 710, y: 170, radius: 32 },
-          { x: 250, y: 370, radius: 32 },
-          { x: 710, y: 370, radius: 32 },
-          { x: 480, y: 270, radius: 38 }
-        ]
+        traps: []
       },
-      timer: 90,
-      trapResources: { maxActive: 3, cooldown: 4, triggerRadius: 72, armTime: 0.45, lifetime: 14 },
+      timer: 150,
+      trapResources: { maxActive: 4, cooldown: 2.5, triggerRadius: 82, armTime: 0.35, lifetime: 20 },
       enemyStats: { speedMultiplier: 1, healthBonus: 0, damageMultiplier: 1 },
       completionDelay: 1.5
     },
     {
       name: "Twin-Flame Gallery",
-      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      objective: { type: "capture-all", target: 4, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
         { enemies: ["raider", "raider"], spawnInterval: 0.95, intermission: 0.9 },
         { enemies: ["raider", "brute"], spawnInterval: 0.8, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 270 }, { x: 900, y: 270 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
       hazards: {
+        enabled: true,
         cycleDuration: 6.5,
         warningStart: 1.8,
         activeStart: 2.7,
@@ -65,13 +64,14 @@
     },
     {
       name: "Riven Stoneway",
-      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      objective: { type: "capture-all", target: 5, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
         { enemies: ["raider", "brute"], spawnInterval: 0.9, intermission: 1 },
         { enemies: ["raider", "raider", "brute"], spawnInterval: 0.75, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }],
       hazards: {
+        enabled: true,
         cycleDuration: 6,
         warningStart: 1.5,
         activeStart: 2.3,
@@ -94,13 +94,14 @@
     },
     {
       name: "Warden's Crucible",
-      objective: { type: "capture-all", label: "CAPTURE ALL ENEMIES" },
+      objective: { type: "capture-all", target: 7, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
         { enemies: ["raider", "raider", "brute"], spawnInterval: 0.85, intermission: 1.1 },
         { enemies: ["raider", "brute", "brute", "raider"], spawnInterval: 0.7, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
       hazards: {
+        enabled: true,
         cycleDuration: 5.5,
         warningStart: 1.2,
         activeStart: 2,
@@ -228,16 +229,17 @@
     if (level.objective.type !== "capture-all") {
       throw new Error(`Unsupported objective type: ${level.objective.type}`);
     }
+    const enemyCount = level.enemyWaves.reduce((total, wave) => total + wave.enemies.length, 0);
+    if (level.objective.target !== enemyCount) {
+      throw new Error(`Level ${levelIndex + 1} objective target must match its enemy roster`);
+    }
     game.levelIndex = levelIndex;
     game.currentLevel = level;
     game.levelTimeRemaining = level.timer;
     game.levelTimeElapsed = 0;
     game.levelObjectiveComplete = false;
     game.levelCaptures = 0;
-    game.objectiveTarget = level.enemyWaves.reduce(
-      (total, wave) => total + wave.enemies.length,
-      0
-    );
+    game.objectiveTarget = level.objective.target;
     game.waveIndex = 0;
     game.waveSpawnIndex = 0;
     game.spawnIndex = 0;
@@ -248,7 +250,7 @@
     game.placedTraps = [];
     game.particles = [];
     game.feedbacks = [];
-    game.tipTimer = 2.5;
+    game.tipTimer = level.tutorial ? 10 : 2.5;
 
     const player = game.player;
     player.x = WIDTH / 2;
@@ -265,7 +267,9 @@
 
     objectiveLabel.textContent = level.objective.label;
     objectiveProgress.setAttribute("aria-label", `Level ${levelIndex + 1} objective progress`);
-    statusTip.textContent = `Level ${levelIndex + 1}: ${level.name}. Capture every enemy.`;
+    statusTip.textContent = level.tutorial
+      ? level.tutorial.statusTip
+      : `Level ${levelIndex + 1}: ${level.name}. Capture every enemy.`;
     updateHud();
     draw();
   }
@@ -674,6 +678,7 @@
 
   function getTrapCycleState() {
     const hazards = game.currentLevel.hazards;
+    if (!hazards.enabled) return { active: false, warning: false };
     const cycle = game.levelTimeElapsed % hazards.cycleDuration;
     return {
       active: cycle >= hazards.activeStart && cycle < hazards.activeStart + hazards.activeDuration,
@@ -1369,9 +1374,9 @@
   }
 
   startButton.addEventListener("click", () => {
-    document.querySelector("#overlay-eyebrow").textContent = "THE ARENA AWAITS";
+    document.querySelector("#overlay-eyebrow").textContent = `LEVEL 1: ${LEVEL_CONFIGS[0].name}`;
     document.querySelector("#overlay-title").innerHTML = 'TRAP <span>WARRIOR</span>';
-    document.querySelector("#overlay-copy").textContent = "Capture every enemy in four levels. Enemies chase you, so use their pursuit to lure them into traps.";
+    document.querySelector("#overlay-copy").textContent = LEVEL_CONFIGS[0].tutorial.startCopy;
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'ENTER THE ARENA <span aria-hidden="true">→</span>';
     resetGame();
@@ -1433,7 +1438,7 @@
     levelObjectiveComplete: false,
     enemiesDefeated: 0,
     levelCaptures: 0,
-    objectiveTarget: 3,
+    objectiveTarget: LEVEL_CONFIGS[0].objective.target,
     player: createPlayer(),
     enemies: [],
     placedTraps: [],
