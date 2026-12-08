@@ -199,6 +199,11 @@
     const isBrute = type === "brute";
     const radius = isBrute ? 17 : 11;
     const power = Math.floor((game.wave - 1) / 3);
+    const speed = isBrute
+      ? 42 + Math.min(game.wave * 1.5, 15)
+      : 88 + Math.min(game.wave * 2, 20);
+    const windupDuration = isBrute ? 0.85 : 0.62;
+    const attackRange = radius + game.player.radius + 8;
     const margin = 30;
     let x = WIDTH / 2;
     let y = HEIGHT / 2;
@@ -218,14 +223,18 @@
       x,
       y,
       radius,
-      speed: isBrute
-        ? 42 + Math.min(game.wave * 1.5, 15)
-        : 88 + Math.min(game.wave * 2, 20),
+      speed,
       damage: isBrute ? 18 : 8,
       scoreValue: isBrute ? 150 : 100,
       health: (isBrute ? 3 : 1) + power,
       maxHealth: (isBrute ? 3 : 1) + power,
-      attackCooldown: 0,
+      attackRange,
+      windupDuration,
+      state: "approach",
+      stateTimer: 0,
+      velocityX: 0,
+      velocityY: 0,
+      facing: Math.atan2(game.player.y - y, game.player.x - x),
       phase: Math.random() * Math.PI * 2
     });
   }
@@ -233,24 +242,61 @@
   function updateEnemies(dt) {
     const player = game.player;
     for (const enemy of game.enemies) {
-      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
       enemy.phase += dt * 5;
       const dx = player.x - enemy.x;
       const dy = player.y - enemy.y;
       const distance = Math.hypot(dx, dy) || 1;
-      if (distance > player.radius + enemy.radius + 3) {
-        moveEntity(enemy, (dx / distance) * enemy.speed * dt, (dy / distance) * enemy.speed * dt);
-      } else if (enemy.attackCooldown <= 0 && player.invulnerable <= 0) {
-        player.health = Math.max(0, player.health - enemy.damage);
-        player.invulnerable = 0.7;
-        player.damageTimer = 0.32;
-        player.damageDirection = Math.atan2(player.y - enemy.y, player.x - enemy.x);
-        enemy.attackCooldown = enemy.type === "brute" ? 1.05 : 0.72;
-        createParticles(player.x, player.y, enemy.type === "brute" ? "#a5b6e8" : "#ff765e", 8);
-        playTone(75, 0.13, "sawtooth", 0.055);
-        if (player.health <= 0) endGame();
+      const targetAngle = Math.atan2(dy, dx);
+      const turnRate = enemy.type === "brute" ? 4.5 : 7;
+      enemy.facing += clamp(angleDifference(targetAngle, enemy.facing), -turnRate * dt, turnRate * dt);
+
+      if (enemy.state === "approach") {
+        const engageRange = enemy.attackRange + enemy.speed * enemy.windupDuration * 0.42;
+        if (distance <= engageRange) {
+          enemy.state = "windup";
+          enemy.stateTimer = enemy.windupDuration;
+          enemy.velocityX *= 0.42;
+          enemy.velocityY *= 0.42;
+        } else {
+          moveEnemy(enemy, dx / distance, dy / distance, enemy.speed, dt);
+        }
+      } else if (enemy.state === "windup") {
+        enemy.stateTimer -= dt;
+        moveEnemy(enemy, dx / distance, dy / distance, enemy.speed * 0.42, dt);
+        if (enemy.stateTimer <= 0) {
+          const attackDistance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+          if (attackDistance <= enemy.attackRange && player.invulnerable <= 0) {
+            player.health = Math.max(0, player.health - enemy.damage);
+            player.invulnerable = 0.7;
+            player.damageTimer = 0.32;
+            player.damageDirection = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+            createParticles(player.x, player.y, enemy.type === "brute" ? "#a5b6e8" : "#ff765e", 8);
+            playTone(75, 0.13, "sawtooth", 0.055);
+            if (player.health <= 0) endGame();
+          }
+          enemy.state = "recover";
+          enemy.stateTimer = enemy.type === "brute" ? 1.05 : 0.72;
+          enemy.velocityX = 0;
+          enemy.velocityY = 0;
+        }
+      } else {
+        enemy.stateTimer -= dt;
+        if (enemy.stateTimer <= 0) enemy.state = "approach";
       }
+
+      if (!game.started) break;
     }
+  }
+
+  function moveEnemy(enemy, directionX, directionY, speed, dt) {
+    const smoothing = 1 - Math.exp(-9 * dt);
+    enemy.velocityX += (directionX * speed - enemy.velocityX) * smoothing;
+    enemy.velocityY += (directionY * speed - enemy.velocityY) * smoothing;
+    const previousX = enemy.x;
+    const previousY = enemy.y;
+    moveEntity(enemy, enemy.velocityX * dt, enemy.velocityY * dt);
+    if (enemy.x === previousX) enemy.velocityX = 0;
+    if (enemy.y === previousY) enemy.velocityY = 0;
   }
 
   function updateTraps() {
@@ -674,6 +720,21 @@
     ctx.beginPath();
     ctx.ellipse(0, 10, enemy.radius + 3, 7, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (enemy.state === "windup") {
+      const progress = 1 - enemy.stateTimer / enemy.windupDuration;
+      ctx.strokeStyle = enemy.type === "brute" ? "#ffb46e" : "#ff765e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, enemy.radius + 7 + progress * 3, 0, Math.PI * 2 * progress);
+      ctx.stroke();
+      ctx.globalAlpha = 0.35 + progress * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(enemy.facing) * enemy.attackRange, Math.sin(enemy.facing) * enemy.attackRange);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     const bob = Math.sin(enemy.phase) * 1.5;
     if (enemy.type === "brute") {
