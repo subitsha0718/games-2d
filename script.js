@@ -35,7 +35,7 @@
       completionDelay: 1.5
     },
     {
-      name: "Twin-Flame Gallery",
+      name: "HAZARD SHIFT",
       objective: { type: "capture-all", target: 4, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
         { enemies: ["raider", "raider"], spawnInterval: 0.95, intermission: 0.9 },
@@ -44,17 +44,17 @@
       spawnLocations: [{ x: 60, y: 270 }, { x: 900, y: 270 }, { x: 480, y: 58 }, { x: 480, y: 482 }],
       hazards: {
         enabled: true,
-        cycleDuration: 6.5,
-        warningStart: 1.8,
-        activeStart: 2.7,
-        activeDuration: 1.2,
+        cycleDuration: 10,
+        warningStart: 6,
+        activeStart: 7.2,
+        activeDuration: 1.4,
         damage: 14,
         damageCooldown: 0.8,
         traps: [
-          { x: 250, y: 270, radius: 34 },
-          { x: 710, y: 270, radius: 34 },
-          { x: 480, y: 150, radius: 32 },
-          { x: 480, y: 390, radius: 32 }
+          { x: 250, y: 270, radius: 34, phaseOffset: 0 },
+          { x: 710, y: 270, radius: 34, phaseOffset: 1.7 },
+          { x: 480, y: 150, radius: 32, phaseOffset: 3.4 },
+          { x: 480, y: 390, radius: 32, phaseOffset: 5.1 }
         ]
       },
       timer: 105,
@@ -558,8 +558,9 @@
 
   function updateTraps() {
     const hazards = game.currentLevel.hazards;
-    if (!getTrapCycleState().active || game.player.trapCooldown > 0) return;
+    if (!hazards.enabled || game.player.trapCooldown > 0) return;
     for (const trap of hazards.traps) {
+      if (!getArenaHazardState(trap, hazards).active) continue;
       const distance = Math.hypot(game.player.x - trap.x, game.player.y - trap.y);
       if (distance >= trap.radius + game.player.radius - 3) continue;
       game.player.trapCooldown = hazards.damageCooldown;
@@ -678,8 +679,19 @@
 
   function getTrapCycleState() {
     const hazards = game.currentLevel.hazards;
+    let active = false;
+    let warning = false;
+    for (const hazard of hazards.traps) {
+      const state = getArenaHazardState(hazard, hazards);
+      active = active || state.active;
+      warning = warning || state.warning;
+    }
+    return { active, warning };
+  }
+
+  function getArenaHazardState(hazard, hazards) {
     if (!hazards.enabled) return { active: false, warning: false };
-    const cycle = game.levelTimeElapsed % hazards.cycleDuration;
+    const cycle = (game.levelTimeElapsed + (hazard.phaseOffset || 0)) % hazards.cycleDuration;
     return {
       active: cycle >= hazards.activeStart && cycle < hazards.activeStart + hazards.activeDuration,
       warning: cycle >= hazards.warningStart && cycle < hazards.activeStart
@@ -689,9 +701,11 @@
   function updateHazardTip() {
     if (game.tipTimer > 0 || game.levelObjectiveComplete) return;
     const hazardState = getTrapCycleState();
-    statusTip.textContent = hazardState.warning || hazardState.active
-      ? "The arena hazards are waking up!"
-      : "Lead the chase across your trap radius.";
+    statusTip.textContent = hazardState.warning
+      ? "AMBER RINGS WARNING! Move clear before they ignite."
+      : hazardState.active
+        ? "DANGER ZONES ACTIVE! Stay clear of the glowing rings."
+        : "Lead the chase across your trap radius.";
   }
 
   function updateParticles(dt) {
@@ -861,15 +875,15 @@
 
   function drawTraps() {
     const hazards = game.currentLevel.hazards;
-    const { active, warning } = getTrapCycleState();
     for (const trap of hazards.traps) {
+      const { active, warning } = getArenaHazardState(trap, hazards);
       ctx.save();
       ctx.translate(trap.x, trap.y);
       if (active) {
         ctx.fillStyle = "rgba(255, 91, 73, .23)";
         ctx.strokeStyle = "#ff735e";
       } else if (warning) {
-        ctx.fillStyle = `rgba(255, 174, 87, ${0.08 + Math.sin(game.levelTimeElapsed * 17) * 0.04})`;
+        ctx.fillStyle = `rgba(255, 174, 87, ${0.08 + Math.sin((game.levelTimeElapsed + (trap.phaseOffset || 0)) * 17) * 0.04})`;
         ctx.strokeStyle = "#d99b58";
       } else {
         ctx.fillStyle = "rgba(7, 11, 16, .23)";
@@ -888,7 +902,7 @@
         ctx.lineTo(trap.radius + (active ? 8 : 1), 0);
         ctx.stroke();
       }
-      ctx.fillStyle = active ? "#ff8b67" : "#89918b";
+      ctx.fillStyle = active ? "#ff8b67" : warning ? "#ffd078" : "#89918b";
       ctx.beginPath();
       ctx.arc(0, 0, 4, 0, Math.PI * 2);
       ctx.fill();
