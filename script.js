@@ -63,11 +63,12 @@
       completionDelay: 1.5
     },
     {
-      name: "Riven Stoneway",
-      objective: { type: "capture-all", target: 5, label: "CAPTURE ALL ENEMIES" },
+      name: "ENEMY MIX",
+      objective: { type: "capture-all", target: 7, label: "CAPTURE ALL ENEMIES" },
       enemyWaves: [
-        { enemies: ["raider", "brute"], spawnInterval: 0.9, intermission: 1 },
-        { enemies: ["raider", "raider", "brute"], spawnInterval: 0.75, intermission: 0 }
+        { enemies: ["raider", "skirmisher"], spawnInterval: 1, intermission: 1.2 },
+        { enemies: ["brute", "raider"], spawnInterval: 0.95, intermission: 1.2 },
+        { enemies: ["skirmisher", "raider", "brute"], spawnInterval: 0.9, intermission: 0 }
       ],
       spawnLocations: [{ x: 60, y: 58 }, { x: 900, y: 58 }, { x: 60, y: 482 }, { x: 900, y: 482 }, { x: 480, y: 58 }],
       hazards: {
@@ -87,9 +88,9 @@
           { x: 480, y: 390, radius: 32 }
         ]
       },
-      timer: 120,
+      timer: 135,
       trapResources: { maxActive: 2, cooldown: 4.5, triggerRadius: 68, armTime: 0.55, lifetime: 13 },
-      enemyStats: { speedMultiplier: 1.12, healthBonus: 1, damageMultiplier: 1.08 },
+      enemyStats: { speedMultiplier: 1.08, healthBonus: 0, damageMultiplier: 1.05 },
       completionDelay: 1.5
     },
     {
@@ -426,10 +427,11 @@
 
   function spawnEnemy(type) {
     const isBrute = type === "brute";
-    const radius = isBrute ? 17 : 11;
+    const isSkirmisher = type === "skirmisher";
+    const radius = isBrute ? 17 : isSkirmisher ? 10 : 11;
     const stats = game.currentLevel.enemyStats;
-    const speed = (isBrute ? 42 : 88) * stats.speedMultiplier;
-    const windupDuration = isBrute ? 1.15 : 0.82;
+    const speed = (isBrute ? 42 : isSkirmisher ? 104 : 88) * stats.speedMultiplier;
+    const windupDuration = isBrute ? 1.15 : isSkirmisher ? 1.05 : 0.82;
     const attackRange = radius + game.player.radius + 8;
     const spawnLocations = game.currentLevel.spawnLocations;
     const location = spawnLocations[game.spawnIndex % spawnLocations.length];
@@ -452,12 +454,13 @@
       y,
       radius,
       speed,
-      damage: Math.round((isBrute ? 12 : 6) * stats.damageMultiplier),
-      scoreValue: isBrute ? 150 : 100,
+      damage: Math.round((isBrute ? 12 : isSkirmisher ? 5 : 6) * stats.damageMultiplier),
+      scoreValue: isBrute ? 150 : isSkirmisher ? 125 : 100,
       health: (isBrute ? 3 : 1) + stats.healthBonus,
       maxHealth: (isBrute ? 3 : 1) + stats.healthBonus,
       attackRange,
       windupDuration,
+      flankDirection: game.spawnIndex % 2 === 0 ? -1 : 1,
       state: "approach",
       stateTimer: 0,
       velocityX: 0,
@@ -475,7 +478,7 @@
       const dy = player.y - enemy.y;
       const distance = Math.hypot(dx, dy) || 1;
       const targetAngle = Math.atan2(dy, dx);
-      const turnRate = enemy.type === "brute" ? 4.5 : 7;
+      const turnRate = enemy.type === "brute" ? 4.5 : enemy.type === "skirmisher" ? 8.5 : 7;
       enemy.facing += clamp(angleDifference(targetAngle, enemy.facing), -turnRate * dt, turnRate * dt);
 
       if (enemy.state === "approach") {
@@ -486,7 +489,17 @@
           enemy.velocityX *= 0.42;
           enemy.velocityY *= 0.42;
         } else {
-          moveEnemy(enemy, dx / distance, dy / distance, enemy.speed, dt);
+          let directionX = dx / distance;
+          let directionY = dy / distance;
+          if (enemy.type === "skirmisher") {
+            const flank = enemy.flankDirection * 0.45;
+            directionX += -dy / distance * flank;
+            directionY += dx / distance * flank;
+            const directionLength = Math.hypot(directionX, directionY) || 1;
+            directionX /= directionLength;
+            directionY /= directionLength;
+          }
+          moveEnemy(enemy, directionX, directionY, enemy.speed, dt);
         }
       } else if (enemy.state === "windup") {
         enemy.stateTimer -= dt;
@@ -498,7 +511,7 @@
               enemy.damage,
               enemy.x,
               enemy.y,
-              enemy.type === "brute" ? "#a5b6e8" : "#ff765e",
+              enemy.type === "brute" ? "#a5b6e8" : enemy.type === "skirmisher" ? "#75e3cc" : "#ff765e",
               8
             );
           }
@@ -538,7 +551,7 @@
         enemy.damage,
         enemy.x,
         enemy.y,
-        enemy.type === "brute" ? "#a5b6e8" : "#ff765e",
+        enemy.type === "brute" ? "#a5b6e8" : enemy.type === "skirmisher" ? "#75e3cc" : "#ff765e",
         8
       );
       if (!game.started) return;
@@ -630,7 +643,7 @@
       life: 1.1,
       maxLife: 1.1
     });
-    createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : "#ffd77a", 12);
+    createParticles(enemy.x, enemy.y, enemy.type === "brute" ? "#a9c5ff" : enemy.type === "skirmisher" ? "#75e3cc" : "#ffd77a", 12);
     createParticles(trap.x, trap.y, "#d7f36a", 20);
     playTone(540, 0.16, "triangle", 0.065);
   }
@@ -1151,7 +1164,7 @@
 
     if (enemy.state === "windup") {
       const progress = 1 - enemy.stateTimer / enemy.windupDuration;
-      ctx.strokeStyle = enemy.type === "brute" ? "#ffb46e" : "#ff765e";
+      ctx.strokeStyle = enemy.type === "brute" ? "#ffb46e" : enemy.type === "skirmisher" ? "#75e3cc" : "#ff765e";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, enemy.radius + 7 + progress * 3, 0, Math.PI * 2 * progress);
@@ -1167,6 +1180,8 @@
     const bob = Math.sin(enemy.phase) * 1.5;
     if (enemy.type === "brute") {
       drawBrute(enemy, bob);
+    } else if (enemy.type === "skirmisher") {
+      drawSkirmisher(enemy, bob);
     } else {
       drawRaider(enemy, bob);
     }
@@ -1176,7 +1191,7 @@
       const barY = -enemy.radius - 9;
       ctx.fillStyle = "rgba(10, 12, 16, .8)";
       ctx.fillRect(-barWidth / 2, barY, barWidth, 4);
-      ctx.fillStyle = enemy.type === "brute" ? "#a9c5ff" : "#ffbd69";
+      ctx.fillStyle = enemy.type === "brute" ? "#a9c5ff" : enemy.type === "skirmisher" ? "#75e3cc" : "#ffbd69";
       ctx.fillRect(-barWidth / 2, barY, barWidth * (enemy.health / enemy.maxHealth), 4);
     }
     ctx.restore();
@@ -1265,6 +1280,43 @@
     ctx.fillRect(-4, 4 + bob, 8, 4);
     ctx.fillStyle = "#d38d59";
     ctx.fillRect(-1, 5 + bob, 2, 2);
+  }
+
+  function drawSkirmisher(enemy, bob) {
+    ctx.fillStyle = "#123c40";
+    ctx.beginPath();
+    ctx.ellipse(-3, 8 + bob, 4, 3, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(4, 8 + bob, 4, 3, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#287c75";
+    ctx.beginPath();
+    ctx.moveTo(-9, 7 + bob);
+    ctx.lineTo(-7, -7 + bob);
+    ctx.lineTo(-2, -12 + bob);
+    ctx.lineTo(7, -8 + bob);
+    ctx.lineTo(10, 5 + bob);
+    ctx.lineTo(4, 9 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#80e3c9";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = "#164b4c";
+    ctx.beginPath();
+    ctx.arc(0, -3 + bob, 7, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#c8fff0";
+    ctx.fillRect(-5, -2 + bob, 3, 2);
+    ctx.fillRect(3, -2 + bob, 3, 2);
+    ctx.strokeStyle = "#a9f6dd";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0 + bob);
+    ctx.lineTo(-3, 5 + bob);
+    ctx.lineTo(3, 5 + bob);
+    ctx.stroke();
   }
 
   function drawParticles() {
