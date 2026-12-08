@@ -569,6 +569,8 @@
       stateTimer: 0,
       velocityX: 0,
       velocityY: 0,
+      blockedTime: 0,
+      avoidanceOffset: 0,
       facing: Math.atan2(game.player.y - spawn.y, game.player.x - spawn.x),
       phase: Math.random() * Math.PI * 2
     });
@@ -669,8 +671,65 @@
     const previousX = enemy.x;
     const previousY = enemy.y;
     moveEntity(enemy, enemy.velocityX * dt, enemy.velocityY * dt);
+    const progress = Math.hypot(enemy.x - previousX, enemy.y - previousY);
+    if (progress < speed * dt * 0.35) {
+      enemy.blockedTime += dt;
+      if (enemy.blockedTime >= 0.12) {
+        const stepDistance = Math.max(speed * dt, Math.hypot(enemy.velocityX, enemy.velocityY) * dt);
+        let offset = enemy.avoidanceOffset || findEnemyAvoidanceOffset(
+          enemy,
+          directionX,
+          directionY,
+          stepDistance
+        );
+        if (offset && !moveEnemyAlong(enemy, Math.atan2(directionY, directionX) + offset, stepDistance, dt)) {
+          offset = findEnemyAvoidanceOffset(enemy, directionX, directionY, stepDistance);
+          if (offset) moveEnemyAlong(enemy, Math.atan2(directionY, directionX) + offset, stepDistance, dt);
+        }
+        enemy.avoidanceOffset = offset || 0;
+      }
+    } else {
+      enemy.blockedTime = 0;
+      enemy.avoidanceOffset = 0;
+    }
     if (enemy.x === previousX) enemy.velocityX = 0;
     if (enemy.y === previousY) enemy.velocityY = 0;
+  }
+
+  function findEnemyAvoidanceOffset(enemy, directionX, directionY, distance) {
+    const baseAngle = Math.atan2(directionY, directionX);
+    const currentDistance = Math.hypot(game.player.x - enemy.x, game.player.y - enemy.y);
+    let bestOffset = 0;
+    let bestScore = -Infinity;
+    for (const offset of [
+      -2.6, -2.2, -1.8, -1.4, -1, -0.65, -0.35,
+      0.35, 0.65, 1, 1.4, 1.8, 2.2, 2.6
+    ]) {
+      const angle = baseAngle + offset;
+      const x = clamp(enemy.x + Math.cos(angle) * distance, ARENA.left + enemy.radius, ARENA.right - enemy.radius);
+      const y = clamp(enemy.y + Math.sin(angle) * distance, ARENA.top + enemy.radius, ARENA.bottom - enemy.radius);
+      if ((x === enemy.x && y === enemy.y) || !canOccupy(x, y, enemy.radius)) continue;
+      const nextDistance = Math.hypot(game.player.x - x, game.player.y - y);
+      const score = currentDistance - nextDistance + Math.cos(offset) * distance * 0.12;
+      if (score > bestScore) {
+        bestScore = score;
+        bestOffset = offset;
+      }
+    }
+    return bestOffset;
+  }
+
+  function moveEnemyAlong(enemy, angle, distance, dt) {
+    const previousX = enemy.x;
+    const previousY = enemy.y;
+    const nextX = clamp(enemy.x + Math.cos(angle) * distance, ARENA.left + enemy.radius, ARENA.right - enemy.radius);
+    const nextY = clamp(enemy.y + Math.sin(angle) * distance, ARENA.top + enemy.radius, ARENA.bottom - enemy.radius);
+    if ((nextX === previousX && nextY === previousY) || !canOccupy(nextX, nextY, enemy.radius)) return false;
+    enemy.x = nextX;
+    enemy.y = nextY;
+    enemy.velocityX = (nextX - previousX) / dt;
+    enemy.velocityY = (nextY - previousY) / dt;
+    return true;
   }
 
   function updateTraps() {
