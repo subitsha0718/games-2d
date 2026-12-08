@@ -96,25 +96,27 @@ button { font: inherit; }
 }
 
 .game-hud {
-  min-height: 67px;
+  min-height: 76px;
   display: grid;
-  grid-template-columns: 1fr 120px 1fr;
+  grid-template-columns: minmax(210px, 1.8fr) repeat(5, minmax(60px, 1fr));
   align-items: center;
   padding: 0 25px;
   border-bottom: 1px solid #303748;
 }
 
 .hud-block { display: flex; align-items: center; gap: 12px; }
+.metric-block { min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; }
 .hud-label { color: #8992a6; font-size: 9px; }
-.health-block { max-width: 330px; }
+.health-block { max-width: 330px; min-width: 0; }
 .health-track { width: min(170px, 26vw); height: 7px; overflow: hidden; border-radius: 10px; background: #343b4b; }
 .health-fill { width: 100%; height: 100%; border-radius: inherit; background: var(--lime); transition: width .18s ease, background .18s ease; }
 .health-value { min-width: 27px; color: var(--paper); font: 500 11px "DM Mono", monospace; }
-.wave-block { justify-content: center; gap: 9px; }
+.wave-block { align-items: flex-start; }
 .wave-block strong { color: var(--lime); font: 700 20px "Barlow Condensed", sans-serif; }
-.score-block { justify-content: flex-end; gap: 11px; }
-.score-block strong { display: inline-block; min-width: 46px; color: var(--paper); font: 500 14px "DM Mono", monospace; text-align: right; }
+.score-block strong { display: inline-block; min-width: 46px; color: var(--paper); font: 500 14px "DM Mono", monospace; }
 .score-block strong.is-scored { animation: score-pop .48s ease-out; }
+.time-block strong, .traps-block strong, .defeated-block strong { color: var(--paper); font: 500 13px "DM Mono", monospace; }
+.time-block.is-urgent strong { color: #ff765e; animation: timer-pulse .8s ease-in-out infinite alternate; }
 
 .objective-status {
   min-height: 46px;
@@ -135,6 +137,10 @@ button { font: inherit; }
 
 @keyframes score-pop {
   45% { color: var(--lime); text-shadow: 0 0 12px rgba(215, 243, 106, .65); transform: scale(1.35); }
+}
+
+@keyframes timer-pulse {
+  to { opacity: .55; }
 }
 
 .canvas-wrap {
@@ -214,14 +220,15 @@ button { font: inherit; }
   .game-shell { width: min(100% - 24px, 1120px); padding-top: 13px; }
   .topbar { height: 38px; margin-bottom: 12px; }
   .topbar-note { display: none; }
-  .game-hud { min-height: 56px; grid-template-columns: 1fr 65px 1fr; padding: 0 12px; }
-  .hud-block { gap: 7px; }
+  .game-hud { min-height: 104px; grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, .8fr)); grid-auto-rows: minmax(40px, auto); column-gap: 8px; row-gap: 4px; padding: 8px 12px; }
+  .hud-block { gap: 5px; }
+  .metric-block { gap: 2px; }
   .hud-label { font-size: 8px; }
-  .health-track { width: clamp(45px, 16vw, 100px); }
+  .health-track { width: clamp(36px, 12vw, 70px); }
   .health-value { font-size: 10px; }
-  .wave-block { gap: 6px; }
-  .score-block { gap: 6px; }
+  .wave-block { align-items: flex-start; }
   .score-block strong { font-size: 12px; }
+  .time-block strong, .traps-block strong, .defeated-block strong { font-size: 11px; }
   .objective-status { min-height: 42px; grid-template-columns: minmax(0, 1fr) minmax(55px, .65fr) 38px; gap: 8px; padding: 0 12px; }
   .objective-copy strong { font-size: 9px; }
   .objective-count { font-size: 9px; }
@@ -242,6 +249,7 @@ button { font: inherit; }
 
 @media (prefers-reduced-motion: reduce) {
   .score-block strong.is-scored { animation: none; }
+  .time-block.is-urgent strong { animation: none; }
   .objective-meter > span { transition: none; }
 }
 

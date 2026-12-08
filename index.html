@@ -30,13 +30,25 @@
             </div>
             <span class="health-value" id="health-value">100</span>
           </div>
-          <div class="hud-block wave-block">
-            <span class="hud-label">WAVE</span>
+          <div class="hud-block metric-block wave-block">
+            <span class="hud-label">LEVEL</span>
             <strong id="wave-value">1</strong>
           </div>
-          <div class="hud-block score-block">
+          <div class="hud-block metric-block score-block">
             <span class="hud-label">SCORE</span>
             <strong id="score-value">0000</strong>
+          </div>
+          <div class="hud-block metric-block time-block">
+            <span class="hud-label">TIME LEFT</span>
+            <strong id="time-value" aria-label="Time remaining">01:30</strong>
+          </div>
+          <div class="hud-block metric-block traps-block">
+            <span class="hud-label">TRAPS READY</span>
+            <strong id="traps-available-value">3/3</strong>
+          </div>
+          <div class="hud-block metric-block defeated-block">
+            <span class="hud-label">DEFEATED</span>
+            <strong id="enemies-defeated-value">0</strong>
           </div>
         </div>
 
@@ -68,7 +80,7 @@
             <div class="overlay-content">
               <p class="eyebrow" id="overlay-eyebrow">THE ARENA AWAITS</p>
               <h1 id="overlay-title">TRAP <span>WARRIOR</span></h1>
-              <p class="overlay-copy" id="overlay-copy">Place traps in a pursuer's path, then retreat. Enemies chase you—not the trap.</p>
+              <p class="overlay-copy" id="overlay-copy">Place traps in pursuers' paths, then capture every enemy before the timer runs out.</p>
               <button class="primary-button" id="start-button" type="button">ENTER THE ARENA <span aria-hidden="true">→</span></button>
               <p class="overlay-hint" id="overlay-hint">WASD / ARROWS TO MOVE <i>•</i> SPACE TO PLACE TRAP</p>
             </div>

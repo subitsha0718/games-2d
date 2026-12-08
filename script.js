@@ -6,6 +6,7 @@
   const FIXED_STEP = 1 / 60;
   const MAX_PLACED_TRAPS = 3;
   const TRAP_COOLDOWN = 4;
+  const LEVEL_TIME_LIMIT = 90;
   const TRAP_TRIGGER_RADIUS = 72;
   const TRAP_ARM_TIME = 0.45;
   const TRAP_LIFETIME = 14;
@@ -20,6 +21,9 @@
   const healthValue = document.querySelector("#health-value");
   const waveValue = document.querySelector("#wave-value");
   const scoreValue = document.querySelector("#score-value");
+  const timeValue = document.querySelector("#time-value");
+  const trapsAvailableValue = document.querySelector("#traps-available-value");
+  const enemiesDefeatedValue = document.querySelector("#enemies-defeated-value");
   const objectiveProgress = document.querySelector("#objective-progress");
   const objectiveProgressFill = document.querySelector("#objective-progress-fill");
   const objectiveProgressValue = document.querySelector("#objective-progress-value");
@@ -87,6 +91,9 @@
       time: 0,
       wave: 1,
       score: 0,
+      levelTimeRemaining: LEVEL_TIME_LIMIT,
+      levelObjectiveComplete: false,
+      enemiesDefeated: 0,
       capturesThisWave: 0,
       waveCaptureGoal: 3,
       player: createPlayer(),
@@ -123,6 +130,13 @@
 
   function update(dt) {
     game.time += dt;
+    if (!game.levelObjectiveComplete) {
+      game.levelTimeRemaining = Math.max(0, game.levelTimeRemaining - dt);
+      if (game.levelTimeRemaining <= 0) {
+        endGame("time");
+        return;
+      }
+    }
     const player = game.player;
     player.invulnerable = Math.max(0, player.invulnerable - dt);
     player.damageTimer = Math.max(0, player.damageTimer - dt);
@@ -437,12 +451,19 @@
     trap.captureY = enemy.y;
     game.enemies = game.enemies.filter(candidate => candidate !== enemy);
     game.score += enemy.scoreValue;
+    game.enemiesDefeated += 1;
     game.capturesThisWave += 1;
+    if (game.capturesThisWave >= game.waveCaptureGoal) {
+      game.levelObjectiveComplete = true;
+      statusTip.textContent = `LEVEL ${String(game.wave).padStart(2, "0")} OBJECTIVE COMPLETE!`;
+      game.tipTimer = 1.5;
+    } else {
+      statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
+      game.tipTimer = 1.8;
+    }
     scoreValue.classList.remove("is-scored");
     void scoreValue.offsetWidth;
     scoreValue.classList.add("is-scored");
-    statusTip.textContent = `Captured! +${enemy.scoreValue} points.`;
-    game.tipTimer = 1.8;
     game.feedbacks.push({
       x: enemy.x,
       y: enemy.y - 20,
@@ -472,6 +493,8 @@
       if (game.waveDelay >= 1.5) {
         game.wave += 1;
         game.player.health = Math.min(100, game.player.health + 12);
+        game.levelTimeRemaining = LEVEL_TIME_LIMIT;
+        game.levelObjectiveComplete = false;
         game.waveCaptureGoal = 2 + game.wave;
         game.capturesThisWave = 0;
         game.spawnRemaining = game.waveCaptureGoal;
@@ -1082,6 +1105,22 @@
     healthValue.textContent = String(health);
     waveValue.textContent = String(game.wave).padStart(2, "0");
     scoreValue.textContent = String(game.score).padStart(4, "0");
+    const remainingSeconds = Math.ceil(game.levelTimeRemaining);
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = remainingSeconds % 60;
+    timeValue.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    timeValue.parentElement.classList.toggle("is-urgent", remainingSeconds <= 15);
+    timeValue.setAttribute("aria-label", `${minutes} minutes ${String(seconds).padStart(2, "0")} seconds remaining`);
+    const activeCount = game.placedTraps.length;
+    const trapsAvailable = game.player.placeTrapCooldown > 0
+      ? 0
+      : Math.max(0, MAX_PLACED_TRAPS - activeCount);
+    trapsAvailableValue.textContent = `${trapsAvailable}/${MAX_PLACED_TRAPS}`;
+    trapsAvailableValue.parentElement.setAttribute(
+      "aria-label",
+      `${trapsAvailable} trap slots ready; ${activeCount} active`
+    );
+    enemiesDefeatedValue.textContent = String(game.enemiesDefeated);
     const captures = Math.min(game.capturesThisWave, game.waveCaptureGoal);
     objectiveProgressFill.style.width = `${captures / game.waveCaptureGoal * 100}%`;
     objectiveProgressValue.textContent = `${captures}/${game.waveCaptureGoal}`;
@@ -1089,7 +1128,6 @@
     objectiveProgress.setAttribute("aria-valuenow", String(captures));
     objectiveProgress.setAttribute("aria-valuetext", `${captures} of ${game.waveCaptureGoal} enemies captured`);
 
-    const activeCount = game.placedTraps.length;
     const full = activeCount >= MAX_PLACED_TRAPS;
     const cooldown = game.player.placeTrapCooldown;
     const ready = cooldown <= 0 && !full;
@@ -1101,13 +1139,16 @@
     trapStatus.setAttribute("aria-label", `Trap ${trapState.textContent}; ${activeCount} of ${MAX_PLACED_TRAPS} active`);
   }
 
-  function endGame() {
+  function endGame(reason = "health") {
     game.started = false;
     game.over = true;
     updateHud();
-    document.querySelector("#overlay-eyebrow").textContent = "THE ARENA CLAIMS ANOTHER";
-    document.querySelector("#overlay-title").innerHTML = 'GAME <span>OVER</span>';
-    document.querySelector("#overlay-copy").textContent = `You reached wave ${game.wave} with ${game.score} points. Ready for another round?`;
+    const timeExpired = reason === "time";
+    document.querySelector("#overlay-eyebrow").textContent = timeExpired ? "TIME EXPIRED" : "THE ARENA CLAIMS ANOTHER";
+    document.querySelector("#overlay-title").innerHTML = timeExpired ? 'TIME <span>EXPIRED</span>' : 'GAME <span>OVER</span>';
+    document.querySelector("#overlay-copy").textContent = timeExpired
+      ? `Level ${game.wave} ended with ${game.capturesThisWave} of ${game.waveCaptureGoal} enemies captured. Score: ${game.score}.`
+      : `You reached level ${game.wave} with ${game.score} points. Ready for another round?`;
     document.querySelector("#overlay-hint").textContent = "WASD / ARROWS TO MOVE  •  SPACE TO PLACE TRAP";
     startButton.innerHTML = 'FIGHT AGAIN <span aria-hidden="true">→</span>';
     overlay.classList.remove("is-hidden");
@@ -1200,6 +1241,9 @@
     time: 0,
     wave: 1,
     score: 0,
+    levelTimeRemaining: LEVEL_TIME_LIMIT,
+    levelObjectiveComplete: false,
+    enemiesDefeated: 0,
     capturesThisWave: 0,
     waveCaptureGoal: 3,
     player: createPlayer(),
